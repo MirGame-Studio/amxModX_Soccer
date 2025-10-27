@@ -1,0 +1,7 @@
+compiled/*
+scripting/include/*
+amxxpc
+amxxpc32.so
+compile.log
+compile.sh
+config.sh
