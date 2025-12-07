@@ -80,7 +80,7 @@ public plugin_init() {
     LoadData();
     
     // Ball return task
-    g_iBallReturnTask = create_task(1.0, "TaskCheckBallReturn", .flags = "b");
+    g_iBallReturnTask = set_task(1.0, "TaskCheckBallReturn", .flags = "b");
 }
 
 public plugin_precache() {
