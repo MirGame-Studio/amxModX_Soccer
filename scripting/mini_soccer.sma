@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.1"
+#define PLUGIN_VERSION "1.2"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -28,7 +28,7 @@ new cvar_ball_speed, cvar_ball_distance, cvar_ball_return_time;
 
 // Menu handlers
 new g_iMainMenu, g_iGoalMenu, g_iBallMenu;
-new g_iEditingGoal;
+new g_iEditingGoal[33];
 
 // Ball return system
 new Float:g_flLastBallTouch;
@@ -68,7 +68,6 @@ public plugin_init() {
     // Commands
     register_clcmd("say /football", "CmdMainMenu", ADMIN_RCON);
     register_clcmd("say /fball", "CmdMainMenu", ADMIN_RCON);
-    register_clcmd("say /resetball", "CmdResetBall", ADMIN_RCON);
     
     // Initialize goals array
     g_aGoals = ArrayCreate(_, 1);
@@ -168,8 +167,10 @@ public HandleMainMenu(id, menu, item) {
 }
 
 public HandleGoalMenu(id, menu, item) {
+    client_print(id, print_chat, "HandleGoalMenu");
     if(item == MENU_EXIT) {
-        g_iEditingGoal = 0;
+        g_iEditingGoal[id] = 0;
+        fn_TargetGoal(id, 0)
         menu_display(id, g_iMainMenu);
         return PLUGIN_HANDLED;
     }
@@ -177,47 +178,47 @@ public HandleGoalMenu(id, menu, item) {
     new szKey[2], access, callback;
     menu_item_getinfo(menu, item, access, szKey, sizeof szKey - 1, "", 0, callback);
     
-    if(!g_iEditingGoal || !is_valid_ent(g_iEditingGoal)) {
+    if(!g_iEditingGoal[id] || !is_valid_ent(g_iEditingGoal[id])) {
         client_print(id, print_chat, "* Ворота не найдены!");
         ShowGoalMenu(id);
         return PLUGIN_HANDLED;
     }
     
     new Float:vOrigin[3], Float:vAngles[3];
-    entity_get_vector(g_iEditingGoal, EV_VEC_origin, vOrigin);
-    entity_get_vector(g_iEditingGoal, EV_VEC_angles, vAngles);
+    entity_get_vector(g_iEditingGoal[id], EV_VEC_origin, vOrigin);
+    entity_get_vector(g_iEditingGoal[id], EV_VEC_angles, vAngles);
     
     switch(str_to_num(szKey)) {
         case 1: { // Сдвинуть лево
             vOrigin[1] -= 10.0;
-            entity_set_origin(g_iEditingGoal, vOrigin);
+            entity_set_origin(g_iEditingGoal[id], vOrigin);
             client_print(id, print_chat, "* Ворота сдвинуты влево");
         }
         case 2: { // Сдвинуть право
             vOrigin[1] += 10.0;
-            entity_set_origin(g_iEditingGoal, vOrigin);
+            entity_set_origin(g_iEditingGoal[id], vOrigin);
             client_print(id, print_chat, "* Ворота сдвинуты вправо");
         }
         case 3: { // Опустить низ
             vOrigin[2] -= 10.0;
-            entity_set_origin(g_iEditingGoal, vOrigin);
+            entity_set_origin(g_iEditingGoal[id], vOrigin);
             client_print(id, print_chat, "* Ворота опущены");
         }
         case 4: { // Поднять вверх
             vOrigin[2] += 10.0;
-            entity_set_origin(g_iEditingGoal, vOrigin);
+            entity_set_origin(g_iEditingGoal[id], vOrigin);
             client_print(id, print_chat, "* Ворота подняты");
         }
         case 5: { // Вращение +
             vAngles[1] += 10.0;
             if(vAngles[1] >= 360.0) vAngles[1] -= 360.0;
-            entity_set_vector(g_iEditingGoal, EV_VEC_angles, vAngles);
+            entity_set_vector(g_iEditingGoal[id], EV_VEC_angles, vAngles);
             client_print(id, print_chat, "* Вращение ворот увеличено");
         }
         case 6: { // Вращение -
             vAngles[1] -= 10.0;
             if(vAngles[1] < 0.0) vAngles[1] += 360.0;
-            entity_set_vector(g_iEditingGoal, EV_VEC_angles, vAngles);
+            entity_set_vector(g_iEditingGoal[id], EV_VEC_angles, vAngles);
             client_print(id, print_chat, "* Вращение ворот уменьшено");
         }
         case 7: { // Сохранить ворота
@@ -225,8 +226,8 @@ public HandleGoalMenu(id, menu, item) {
             client_print(id, print_chat, "* Ворота сохранены!");
         }
         case 8: { // Удалить ворота
-            if(is_valid_ent(g_iEditingGoal)) {
-                RemoveGoal(g_iEditingGoal);
+            if(is_valid_ent(g_iEditingGoal[id])) {
+                RemoveGoal(id, g_iEditingGoal[id]);
                 client_print(id, print_chat, "* Ворота удалены!");
                 ShowGoalMenu(id);
             }
@@ -236,7 +237,7 @@ public HandleGoalMenu(id, menu, item) {
                 new iNextGoal = -1;
                 for(new i = 0; i < ArraySize(g_aGoals); i++) {
                     new iGoal = ArrayGetCell(g_aGoals, i);
-                    if(iGoal == g_iEditingGoal) {
+                    if(iGoal == g_iEditingGoal[id]) {
                         if(i < ArraySize(g_aGoals) - 1) {
                             iNextGoal = ArrayGetCell(g_aGoals, i + 1);
                         } else {
@@ -246,8 +247,9 @@ public HandleGoalMenu(id, menu, item) {
                     }
                 }
                 if(iNextGoal != -1 && is_valid_ent(iNextGoal)) {
-                    g_iEditingGoal = iNextGoal;
+                    g_iEditingGoal[id] = iNextGoal;
                     client_print(id, print_chat, "* Переключено на следующие ворота");
+                    fn_TargetGoal(id, 1);
                 }
             } else {
                 client_print(id, print_chat, "* Других ворот нет");
@@ -260,6 +262,7 @@ public HandleGoalMenu(id, menu, item) {
 }
 
 public HandleBallMenu(id, menu, item) {
+    client_print(id, print_chat, "HandleBallMenu");
     if(item == MENU_EXIT) {
         menu_display(id, g_iMainMenu);
         return PLUGIN_HANDLED;
@@ -293,6 +296,7 @@ public HandleBallMenu(id, menu, item) {
 }
 
 public ShowGoalMenu(id) {
+    client_print(id, print_chat, "ShowGoalMenu");
     if(ArraySize(g_aGoals) == 0) {
         client_print(id, print_chat, "* Нет созданных ворот!");
         menu_display(id, g_iMainMenu);
@@ -300,25 +304,26 @@ public ShowGoalMenu(id) {
     }
     
     // Найти первые валидные ворота
-    g_iEditingGoal = 0;
+    g_iEditingGoal[id] = 0;
     for(new i = 0; i < ArraySize(g_aGoals); i++) {
         new iGoal = ArrayGetCell(g_aGoals, i);
         if(is_valid_ent(iGoal)) {
-            g_iEditingGoal = iGoal;
+            g_iEditingGoal[id] = iGoal;
             break;
         }
     }
     
-    if(!g_iEditingGoal || !is_valid_ent(g_iEditingGoal)) {
+    if(!g_iEditingGoal[id] || !is_valid_ent(g_iEditingGoal[id])) {
         client_print(id, print_chat, "* Нет валидных ворот!");
         menu_display(id, g_iMainMenu);
         return;
     }
-    
+    fn_TargetGoal(id, 1);
     menu_display(id, g_iGoalMenu);
 }
 
 public ShowBallMenu(id) {
+    client_print(id, print_chat, "ShowBallMenu");
     menu_display(id, g_iBallMenu);
 }
 
@@ -330,7 +335,7 @@ public SetBallSpawn(id) {
     
     // Создать/обновить мяч если существует
     if(!is_valid_ent(g_iBall)) {
-        CreateBall();
+        CreateBall(id);
     } else {
         ResetBall();
     }
@@ -344,8 +349,8 @@ public SetGoalPosition(id) {
     entity_get_vector(id, EV_VEC_origin, vOrigin);
     entity_get_vector(id, EV_VEC_angles, vAngles);
     
-    new iGoal = CreateGoal(vOrigin, vAngles);
-    g_iEditingGoal = iGoal;
+    new iGoal = CreateGoal(id, vOrigin, vAngles);
+    g_iEditingGoal[id] = iGoal;
     SaveData();
     client_print(id, print_chat, "* Ворота установлены!");
 }
@@ -354,7 +359,7 @@ public ResetBall() {
     if(is_valid_ent(g_iBall)) {
         entity_set_vector(g_iBall, EV_VEC_velocity, Float:{0.0, 0.0, 0.0});
         entity_set_origin(g_iBall, g_vBallOrigin);
-        entity_set_int(g_iBall, EV_INT_movetype, MOVETYPE_BOUNCE);
+        entity_set_int(g_iBall, EV_INT_movetype, MOVETYPE_TOSS); //MOVETYPE_BOUNCE);
         entity_set_size(g_iBall, Float:{-15.0, -15.0, 0.0}, Float:{15.0, 15.0, 12.0});
         entity_set_int(g_iBall, EV_INT_iuser1, 0);
         
@@ -370,7 +375,7 @@ public RemoveBallFromMap() {
     }
 }
 
-public RemoveGoal(iGoal) {
+public RemoveGoal(id, iGoal) {
     if(is_valid_ent(iGoal)) {
         remove_entity(iGoal);
         
@@ -383,37 +388,30 @@ public RemoveGoal(iGoal) {
         }
         
         // Обновить редактируемые ворота
-        if(g_iEditingGoal == iGoal) {
-            g_iEditingGoal = 0;
+        if(g_iEditingGoal[id] == iGoal) {
+            g_iEditingGoal[id] = 0;
             if(ArraySize(g_aGoals) > 0) {
                 for(new i = 0; i < ArraySize(g_aGoals); i++) {
                     new iNextGoal = ArrayGetCell(g_aGoals, i);
                     if(is_valid_ent(iNextGoal)) {
-                        g_iEditingGoal = iNextGoal;
+                        g_iEditingGoal[id] = iNextGoal;
                         break;
                     }
                 }
             }
+            fn_TargetGoal(id, 1);
         }
         
         SaveData();
     }
 }
 
-public CmdResetBall(id) {
-    if(get_user_flags(id) & ADMIN_RCON) {
-        ResetBall();
-        client_print(id, print_chat, "* Мяч возвращен!");
-    }
-    return PLUGIN_HANDLED;
-}
-
 public EventRoundStart() {
     if(g_vBallOrigin[0] != 0.0 || g_vBallOrigin[1] != 0.0 || g_vBallOrigin[2] != 0.0) {
-        if(!is_valid_ent(g_iBall)) {
-            CreateBall();
-        } else {
+        if(is_valid_ent(g_iBall)) {
             ResetBall();
+        } else {
+            return;
         }
     }
     
@@ -643,7 +641,7 @@ public GoalEffect(iGoal) {
     message_end();
 }
 
-public CreateBall() {
+public CreateBall(pPlayer) {
     if(g_vBallOrigin[0] == 0.0 && g_vBallOrigin[1] == 0.0 && g_vBallOrigin[2] == 0.0) {
         return;
     }
@@ -656,19 +654,22 @@ public CreateBall() {
         entity_set_int(g_iBall, EV_INT_movetype, MOVETYPE_BOUNCE);
         entity_set_model(g_iBall, BALL_MODEL);
         entity_set_size(g_iBall, Float:{-15.0, -15.0, 0.0}, Float:{15.0, 15.0, 12.0});
-        
-        entity_set_float(g_iBall, EV_FL_framerate, 0.0);
+        if(pPlayer) {
+            fm_get_aiming_position(pPlayer, g_vBallOrigin)
+            entity_set_origin(g_iBall, g_vBallOrigin);
+        } else entity_set_origin(g_iBall, g_vBallOrigin);
+        entity_set_float(g_iBall, EV_FL_framerate, 1.0);
         entity_set_int(g_iBall, EV_INT_sequence, 0);
         entity_set_float(g_iBall, EV_FL_nextthink, get_gametime() + 0.05);
         
-        entity_set_origin(g_iBall, g_vBallOrigin);
+        
         
         // Инициализация времени последнего касания
         g_flLastBallTouch = get_gametime();
     }
 }
 
-public CreateGoal(Float:vOrigin[3], Float:vAngles[3]) {
+public CreateGoal(pPlayer, Float:vOrigin[3], Float:vAngles[3]) {
     new iGoal = create_entity("info_target");
     
     if(is_valid_ent(iGoal)) {
@@ -677,8 +678,10 @@ public CreateGoal(Float:vOrigin[3], Float:vAngles[3]) {
         entity_set_int(iGoal, EV_INT_movetype, MOVETYPE_NONE);
         entity_set_model(iGoal, GOAL_MODEL);
         entity_set_size(iGoal, Float:{-32.0, -32.0, 0.0}, Float:{32.0, 32.0, 64.0});
-        
-        entity_set_origin(iGoal, vOrigin);
+        if(pPlayer) {
+            fm_get_aiming_position(pPlayer, vOrigin)
+            entity_set_origin(iGoal, vOrigin);
+        } else entity_set_origin(iGoal, vOrigin);
         entity_set_vector(iGoal, EV_VEC_angles, vAngles);
         
         ArrayPushCell(g_aGoals, iGoal);
@@ -745,7 +748,7 @@ public LoadData() {
                 g_vBallOrigin[1] = str_to_float(szY);
                 g_vBallOrigin[2] = str_to_float(szZ);
                 
-                CreateBall();
+                CreateBall(0);
             }
             else if(contain(szData, "goal:") != -1) {
                 replace(szData, 255, "goal:", "");
@@ -761,7 +764,7 @@ public LoadData() {
                 vAngles[1] = str_to_float(szAngY);
                 vAngles[2] = str_to_float(szAngZ);
                 
-                CreateGoal(vOrigin, vAngles);
+                CreateGoal(0, vOrigin, vAngles);
             }
             else if(equal(szData, "end")) {
                 break;
@@ -877,4 +880,63 @@ public SaveData() {
     
     fclose(iFile);
     ArrayDestroy(aFileLines);
+}
+
+public fn_TargetGoal(id, give) {
+    if(give) {
+        new iTargetGoal = g_iEditingGoal[id];
+        for(new i = 0; i < ArraySize(g_aGoals); i++) {
+            new iGoal = ArrayGetCell(g_aGoals, i);
+            if(iGoal == iTargetGoal) {
+                set_render(iGoal, kRenderFxGlowShell, 0, 0, 255, kRenderNormal, 0)
+            }
+            else set_render(id, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
+        }   
+    } else {
+        for(new i = 0; i < ArraySize(g_aGoals); i++) {
+            new iGoal = ArrayGetCell(g_aGoals, i);
+            set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
+        } 
+    }
+}
+
+stock fm_get_aiming_position(pPlayer, Float:vecReturn[3])
+{
+	new Float:vecOrigin[3], Float:vecViewOfs[3], Float:vecAngle[3], Float:vecForward[3];
+	pev(pPlayer, pev_origin, vecOrigin);
+	pev(pPlayer, pev_view_ofs, vecViewOfs);
+	xs_vec_add(vecOrigin, vecViewOfs, vecOrigin);
+	pev(pPlayer, pev_v_angle, vecAngle);
+	engfunc(EngFunc_MakeVectors, vecAngle);
+	global_get(glb_v_forward, vecForward);
+	xs_vec_mul_scalar(vecForward, 8192.0, vecForward);
+	xs_vec_add(vecOrigin, vecForward, vecForward);
+	engfunc(EngFunc_TraceLine, vecOrigin, vecForward, DONT_IGNORE_MONSTERS, pPlayer, 0);
+	get_tr2(0, TR_vecEndPos, vecReturn);
+}
+
+stock xs_vec_add(const Float:vec1[], const Float:vec2[], Float:out[])
+{
+	out[0] = vec1[0] + vec2[0];
+	out[1] = vec1[1] + vec2[1];
+	out[2] = vec1[2] + vec2[2];
+}
+
+stock xs_vec_mul_scalar(const Float:vec[], Float:scalar, Float:out[])
+{
+	out[0] = vec[0] * scalar;
+	out[1] = vec[1] * scalar;
+	out[2] = vec[2] * scalar;
+}
+
+public set_render(iGoal, iRenderFx, iRed, iGreen, iBlue, iRenderMode, iRenderAmt)
+{
+	new Float:flRenderColor[3];
+	flRenderColor[0] = float(iRed);
+	flRenderColor[1] = float(iGreen);
+	flRenderColor[2] = float(iBlue);
+	set_pev(iGoal, pev_renderfx, iRenderFx);
+	set_pev(iGoal, pev_rendercolor, flRenderColor);
+	set_pev(iGoal, pev_rendermode, iRenderMode);
+	set_pev(iGoal, pev_renderamt, float(iRenderAmt));
 }
