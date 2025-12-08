@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.5"
+#define PLUGIN_VERSION "1.2.5.2"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -626,7 +626,6 @@ public GoalEffect(iGoal) {
     if(!is_valid_ent(iGoal)) {
         return;
     }
-    entity_set_int(iGoal, EV_INT_solid, SOLID_NOT);
     static Float:vOrigin[3];
     entity_get_vector(iGoal, EV_VEC_origin, vOrigin);
     
@@ -655,12 +654,6 @@ public GoalEffect(iGoal) {
     write_byte(20); // life
     write_byte(10); // decay rate
     message_end();
-    set_task(10.0, "fn_SolidGoal", iGoal+20);
-}
-
-public fn_SolidGoal(iGoal) {
-    iGoal -= 20;
-    entity_set_int(iGoal, EV_INT_solid, SOLID_BBOX);
 }
 
 public CreateBall(pPlayer) {
@@ -694,10 +687,10 @@ public CreateGoal(pPlayer, Float:vOrigin[3], Float:vAngles[3]) {
     
     if(is_valid_ent(iGoal)) {
         entity_set_string(iGoal, EV_SZ_classname, GOAL_CLASSNAME);
-        entity_set_int(iGoal, EV_INT_solid, SOLID_BSP);
+        entity_set_int(iGoal, EV_INT_solid, SOLID_BBOX);
         entity_set_int(iGoal, EV_INT_movetype, MOVETYPE_NONE);
         entity_set_model(iGoal, GOAL_MODEL);
-        entity_set_size(iGoal, Float:{128.0, 128.0, 128.0}, Float:{128.0, 128.0, 128.0});
+        entity_set_size(iGoal, Float:{-32.0, -32.0, 0.0}, Float:{32.0, 32.0, 64.0});
         vOrigin[2] -= 35;
         entity_set_origin(iGoal, vOrigin);
         entity_set_vector(iGoal, EV_VEC_angles, vAngles);
