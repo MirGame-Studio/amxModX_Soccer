@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.1"
+#define PLUGIN_VERSION "1.2.2"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -449,6 +449,10 @@ public FwdThinkBall(iBall) {
         return;
     }
     
+    new szClassName[64];
+    entity_get_string(iGoal, EV_SZ_classname, szClassName, sizeof(szClassName));
+    client_print(id, print_chat, "FwdThinkBall - %s", szClassName);
+
     entity_set_float(iBall, EV_FL_nextthink, get_gametime() + 0.05);
     
     static Float:vOrigin[3], Float:vVelocity[3];
@@ -610,7 +614,7 @@ public GoalEffect(iGoal) {
     if(!is_valid_ent(iGoal)) {
         return;
     }
-    
+    entity_set_int(iGoal, EV_INT_solid, SOLID_NOT);
     static Float:vOrigin[3];
     entity_get_vector(iGoal, EV_VEC_origin, vOrigin);
     
@@ -621,7 +625,7 @@ public GoalEffect(iGoal) {
     engfunc(EngFunc_WriteCoord, vOrigin[1]);
     engfunc(EngFunc_WriteCoord, vOrigin[2] + 50.0);
     write_short(g_iGlowSprite);
-    write_byte(5); // life
+    write_byte(20); // life
     write_byte(10); // scale
     write_byte(255); // brightness
     message_end();
@@ -636,9 +640,15 @@ public GoalEffect(iGoal) {
     write_byte(0); // r
     write_byte(0); // g
     write_byte(255); // b
-    write_byte(5); // life
+    write_byte(20); // life
     write_byte(10); // decay rate
     message_end();
+    set_task(10.0, "fn_SolidGoal", iGoal+20);
+}
+
+public fn_SolidGoal(iGoal) {
+    iGoal -= 20;
+    entity_set_int(iGoal, EV_INT_solid, SOLID_BBOX);
 }
 
 public CreateBall(pPlayer) {
@@ -675,8 +685,8 @@ public CreateGoal(pPlayer, Float:vOrigin[3], Float:vAngles[3]) {
         entity_set_int(iGoal, EV_INT_solid, SOLID_TRIGGER);
         entity_set_int(iGoal, EV_INT_movetype, MOVETYPE_NONE);
         entity_set_model(iGoal, GOAL_MODEL);
-        entity_set_size(iGoal, Float:{-32.0, -32.0, 0.0}, Float:{32.0, 32.0, 64.0});
-        vOrigin[2] -= 40;
+        entity_set_size(iGoal, Float:{128.0, 128.0, 128.0}, Float:{128.0, 128.0, 128.0});
+        vOrigin[2] -= 35;
         entity_set_origin(iGoal, vOrigin);
         entity_set_vector(iGoal, EV_VEC_angles, vAngles);
         
@@ -695,7 +705,7 @@ public TaskCheckBallReturn() {
     
     static Float:vVelocity[3];
     entity_get_vector(g_iBall, EV_VEC_velocity, vVelocity);
-    new vOrigin[3];
+    new Float:vOrigin[3];
     entity_get_vector(g_iBall, EV_VEC_origin, vOrigin);
     
     // Проверка если мяч не двигается и прошло больше времени чем cvar
