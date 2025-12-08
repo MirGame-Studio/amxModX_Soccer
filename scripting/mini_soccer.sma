@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.2"
+#define PLUGIN_VERSION "1.2.4"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -64,7 +64,9 @@ public plugin_init() {
     for(new i; i < sizeof szEntities; i++) {
         register_touch(BALL_CLASSNAME, szEntities[i], "FwdTouchWorld");
     }
-    
+    register_touch(BALL_CLASSNAME, "*", "FwdTouchWorldTesting");
+    register_touch(GOAL_CLASSNAME, "*", "FwdTouchWorldTestingGoal");
+    register_touch("player", "*", "FwdTouchWorldTestingPlayer");
     // Commands
     register_clcmd("say /football", "CmdMainMenu", ADMIN_RCON);
     register_clcmd("say /fball", "CmdMainMenu", ADMIN_RCON);
@@ -167,14 +169,14 @@ public HandleMainMenu(id, menu, item) {
 }
 
 public HandleGoalMenu(id, menu, item) {
-    client_print(id, print_chat, "HandleGoalMenu");
-    if(item == MENU_EXIT) {
-        g_iEditingGoal[id] = 0;
-        fn_TargetGoal(id, 0)
-        menu_display(id, g_iMainMenu);
-        client_print(id, print_chat, "HandleGoalMenu MENU_EXIT");
-        return PLUGIN_HANDLED;
-    }
+    // client_print(id, print_chat, "HandleGoalMenu");
+    // if(item == MENU_EXIT) {
+    //     g_iEditingGoal[id] = 0;
+    //     fn_TargetGoal(id, 0)
+    //     menu_display(id, g_iMainMenu);
+    //     client_print(id, print_chat, "HandleGoalMenu MENU_EXIT");
+    //     return PLUGIN_HANDLED;
+    // }
     client_print(id, print_chat, "HandleGoalMenu MENU");
     new szKey[2], access, callback;
     menu_item_getinfo(menu, item, access, szKey, sizeof szKey - 1, "", 0, callback);
@@ -263,12 +265,12 @@ public HandleGoalMenu(id, menu, item) {
 }
 
 public HandleBallMenu(id, menu, item) {
-    client_print(id, print_chat, "HandleBallMenu");
-    if(item == MENU_EXIT) {
-        menu_display(id, g_iMainMenu);
-        client_print(id, print_chat, "HandleBallMenu MENU_EXIT");
-        return PLUGIN_HANDLED;
-    }
+    // client_print(id, print_chat, "HandleBallMenu");
+    // if(item == MENU_EXIT) {
+    //     menu_display(id, g_iMainMenu);
+    //     client_print(id, print_chat, "HandleBallMenu MENU_EXIT");
+    //     return PLUGIN_HANDLED;
+    // }
     client_print(id, print_chat, "HandleBallMenu MENU_");
     new szKey[2], access, callback;
     menu_item_getinfo(menu, item, access, szKey, sizeof szKey - 1, "", 0, callback);
@@ -449,10 +451,6 @@ public FwdThinkBall(iBall) {
         return;
     }
     
-    new szClassName[64];
-    entity_get_string(iGoal, EV_SZ_classname, szClassName, sizeof(szClassName));
-    client_print(id, print_chat, "FwdThinkBall - %s", szClassName);
-
     entity_set_float(iBall, EV_FL_nextthink, get_gametime() + 0.05);
     
     static Float:vOrigin[3], Float:vVelocity[3];
@@ -585,6 +583,22 @@ public FwdTouchPlayer(iBall, id) {
         // Обновление времени последнего касания
         g_flLastBallTouch = get_gametime();
     }
+}
+
+public FwdTouchWorldTestingBall(iBall, iWorld) {
+    new szClassName[64];
+    entity_get_string(iWorld, EV_SZ_classname, szClassName, sizeof(szClassName));
+    client_print(0, print_chat, "FwdTouchWorldTestingBall - %s", szClassName);
+}
+public FwdTouchWorldTestingGoal(iGoal, iWorld) {
+    new szClassName[64];
+    entity_get_string(iWorld, EV_SZ_classname, szClassName, sizeof(szClassName));
+    client_print(0, print_chat, "FwdTouchWorldTestingGoal - %s", szClassName);
+}
+public FwdTouchWorldTestingPlayer(iPlayer, iWorld) {
+    new szClassName[64];
+    entity_get_string(iWorld, EV_SZ_classname, szClassName, sizeof(szClassName));
+    client_print(0, print_chat, "FwdTouchWorldTestingPlayer - %s", szClassName);
 }
 
 public FwdTouchWorld(iBall, iWorld) {
