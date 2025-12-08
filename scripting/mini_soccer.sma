@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.4"
+#define PLUGIN_VERSION "1.2.5"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -177,7 +177,6 @@ public HandleGoalMenu(id, menu, item) {
     //     client_print(id, print_chat, "HandleGoalMenu MENU_EXIT");
     //     return PLUGIN_HANDLED;
     // }
-    client_print(id, print_chat, "HandleGoalMenu MENU");
     new szKey[2], access, callback;
     menu_item_getinfo(menu, item, access, szKey, sizeof szKey - 1, "", 0, callback);
     
@@ -271,7 +270,6 @@ public HandleBallMenu(id, menu, item) {
     //     client_print(id, print_chat, "HandleBallMenu MENU_EXIT");
     //     return PLUGIN_HANDLED;
     // }
-    client_print(id, print_chat, "HandleBallMenu MENU_");
     new szKey[2], access, callback;
     menu_item_getinfo(menu, item, access, szKey, sizeof szKey - 1, "", 0, callback);
     
@@ -696,7 +694,7 @@ public CreateGoal(pPlayer, Float:vOrigin[3], Float:vAngles[3]) {
     
     if(is_valid_ent(iGoal)) {
         entity_set_string(iGoal, EV_SZ_classname, GOAL_CLASSNAME);
-        entity_set_int(iGoal, EV_INT_solid, SOLID_TRIGGER);
+        entity_set_int(iGoal, EV_INT_solid, SOLID_BSP);
         entity_set_int(iGoal, EV_INT_movetype, MOVETYPE_NONE);
         entity_set_model(iGoal, GOAL_MODEL);
         entity_set_size(iGoal, Float:{128.0, 128.0, 128.0}, Float:{128.0, 128.0, 128.0});
