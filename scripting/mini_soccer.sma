@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2"
+#define PLUGIN_VERSION "1.2.1"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -172,9 +172,10 @@ public HandleGoalMenu(id, menu, item) {
         g_iEditingGoal[id] = 0;
         fn_TargetGoal(id, 0)
         menu_display(id, g_iMainMenu);
+        client_print(id, print_chat, "HandleGoalMenu MENU_EXIT");
         return PLUGIN_HANDLED;
     }
-    
+    client_print(id, print_chat, "HandleGoalMenu MENU");
     new szKey[2], access, callback;
     menu_item_getinfo(menu, item, access, szKey, sizeof szKey - 1, "", 0, callback);
     
@@ -265,9 +266,10 @@ public HandleBallMenu(id, menu, item) {
     client_print(id, print_chat, "HandleBallMenu");
     if(item == MENU_EXIT) {
         menu_display(id, g_iMainMenu);
+        client_print(id, print_chat, "HandleBallMenu MENU_EXIT");
         return PLUGIN_HANDLED;
     }
-    
+    client_print(id, print_chat, "HandleBallMenu MENU_");
     new szKey[2], access, callback;
     menu_item_getinfo(menu, item, access, szKey, sizeof szKey - 1, "", 0, callback);
     
@@ -296,7 +298,6 @@ public HandleBallMenu(id, menu, item) {
 }
 
 public ShowGoalMenu(id) {
-    client_print(id, print_chat, "ShowGoalMenu");
     if(ArraySize(g_aGoals) == 0) {
         client_print(id, print_chat, "* Нет созданных ворот!");
         menu_display(id, g_iMainMenu);
@@ -323,7 +324,6 @@ public ShowGoalMenu(id) {
 }
 
 public ShowBallMenu(id) {
-    client_print(id, print_chat, "ShowBallMenu");
     menu_display(id, g_iBallMenu);
 }
 
@@ -359,7 +359,7 @@ public ResetBall() {
     if(is_valid_ent(g_iBall)) {
         entity_set_vector(g_iBall, EV_VEC_velocity, Float:{0.0, 0.0, 0.0});
         entity_set_origin(g_iBall, g_vBallOrigin);
-        entity_set_int(g_iBall, EV_INT_movetype, MOVETYPE_TOSS); //MOVETYPE_BOUNCE);
+        entity_set_int(g_iBall, EV_INT_movetype, MOVETYPE_BOUNCE);
         entity_set_size(g_iBall, Float:{-15.0, -15.0, 0.0}, Float:{15.0, 15.0, 12.0});
         entity_set_int(g_iBall, EV_INT_iuser1, 0);
         
@@ -662,8 +662,6 @@ public CreateBall(pPlayer) {
         entity_set_int(g_iBall, EV_INT_sequence, 0);
         entity_set_float(g_iBall, EV_FL_nextthink, get_gametime() + 0.05);
         
-        
-        
         // Инициализация времени последнего касания
         g_flLastBallTouch = get_gametime();
     }
@@ -678,14 +676,12 @@ public CreateGoal(pPlayer, Float:vOrigin[3], Float:vAngles[3]) {
         entity_set_int(iGoal, EV_INT_movetype, MOVETYPE_NONE);
         entity_set_model(iGoal, GOAL_MODEL);
         entity_set_size(iGoal, Float:{-32.0, -32.0, 0.0}, Float:{32.0, 32.0, 64.0});
-        if(pPlayer) {
-            fm_get_aiming_position(pPlayer, vOrigin)
-            entity_set_origin(iGoal, vOrigin);
-        } else entity_set_origin(iGoal, vOrigin);
+        vOrigin[2] -= 40;
+        entity_set_origin(iGoal, vOrigin);
         entity_set_vector(iGoal, EV_VEC_angles, vAngles);
         
         ArrayPushCell(g_aGoals, iGoal);
-        
+        GoalEffect(iGoal)
         return iGoal;
     }
     
@@ -699,12 +695,17 @@ public TaskCheckBallReturn() {
     
     static Float:vVelocity[3];
     entity_get_vector(g_iBall, EV_VEC_velocity, vVelocity);
+    new vOrigin[3];
+    entity_get_vector(g_iBall, EV_VEC_origin, vOrigin);
     
     // Проверка если мяч не двигается и прошло больше времени чем cvar
     if(floatround(vector_length(vVelocity)) <= 10) {
         if(get_gametime() - g_flLastBallTouch >= get_pcvar_float(cvar_ball_return_time)) {
-            ResetBall();
-            client_print(0, print_chat, "* Мяч возвращен на позицию из-за бездействия!");
+            if(vOrigin[0] != g_vBallOrigin[0] && vOrigin[1] != g_vBallOrigin[1] && vOrigin[2] != g_vBallOrigin[2])
+            {
+                ResetBall();
+                client_print(0, print_chat, "* Мяч возвращен на позицию из-за бездействия!");
+            }
         }
     }
 }
