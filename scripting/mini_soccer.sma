@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.5.2"
+#define PLUGIN_VERSION "1.2.6"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -27,7 +27,12 @@ new g_iGlowSprite;
 new cvar_ball_speed, cvar_ball_distance, cvar_ball_return_time;
 
 // Menu handlers
-new g_iMainMenu, g_iGoalMenu, g_iBallMenu;
+new const MENU_MAIN_ID[] = "MainMenu", 
+MENU_GOALS_LIST_ID[] = "GoalListMenu", 
+MENU_GOAL_UPDATE_ID[] = "GoalUpdate",
+MENU_BALL_ID[] = "BallMenu";
+
+new g_iGoalPosition[33];
 new g_iEditingGoal[33];
 
 // Ball return system
@@ -64,9 +69,7 @@ public plugin_init() {
     for(new i; i < sizeof szEntities; i++) {
         register_touch(BALL_CLASSNAME, szEntities[i], "FwdTouchWorld");
     }
-    register_touch(BALL_CLASSNAME, "*", "FwdTouchWorldTesting");
-    register_touch(GOAL_CLASSNAME, "*", "FwdTouchWorldTestingGoal");
-    register_touch("player", "*", "FwdTouchWorldTestingPlayer");
+
     // Commands
     register_clcmd("say /football", "CmdMainMenu", ADMIN_RCON);
     register_clcmd("say /fball", "CmdMainMenu", ADMIN_RCON);
@@ -99,40 +102,34 @@ public plugin_end() {
 }
 
 public CreateMenus() {
-    // Главное меню
-    g_iMainMenu = menu_create("\rФутбол \yАдмин Меню", "HandleMainMenu");
+    register_menucmd(register_menuid(MENU_MAIN_ID), (1<<0|1<<1|1<<2|1<<3|1<<9), "Handle_MainMenu");
+    register_menucmd(register_menuid(MENU_GOALS_LIST_ID), (1<<0|1<<1|1<<2|1<<3|1<<4|1<<5|1<<6|1<<7|1<<8|1<<9), "Handle_GoalsListMenu");
+    register_menucmd(register_menuid(MENU_GOAL_UPDATE_ID), (1<<0|1<<1|1<<2|1<<3|1<<4|1<<5|1<<6|1<<7|1<<8|1<<9), "Handle_GoalUpdateMenu");
+    register_menucmd(register_menuid(MENU_BALL_ID), (1<<0|1<<1|1<<2|1<<8|1<<9), "Handle_BallMenu");
     
-    menu_additem(g_iMainMenu, "\wУстановить ворота", "1");
-    menu_additem(g_iMainMenu, "\wУстановить мяч", "2");
-    menu_additem(g_iMainMenu, "\wУправление воротами", "3");
-    menu_additem(g_iMainMenu, "\wУправление мячом", "4");
-    menu_additem(g_iMainMenu, "\wСохранить все изменения", "5");
+    // // Меню управления воротами
+    // g_iGoalMenu = menu_create("\rУправление воротами", "HandleGoalMenu");
     
-    menu_setprop(g_iMainMenu, MPROP_EXIT, MEXIT_ALL);
+    // menu_additem(g_iGoalMenu, "\wСдвинуть лево", "1");
+    // menu_additem(g_iGoalMenu, "\wСдвинуть право", "2");
+    // menu_additem(g_iGoalMenu, "\wОпустить низ", "3");
+    // menu_additem(g_iGoalMenu, "\wПоднять вверх", "4");
+    // menu_additem(g_iGoalMenu, "\wВращение +", "5");
+    // menu_additem(g_iGoalMenu, "\wВращение -", "6");
+    // menu_additem(g_iGoalMenu, "\wСохранить ворота", "7");
+    // menu_additem(g_iGoalMenu, "\wУдалить ворота", "8");
+    // menu_additem(g_iGoalMenu, "\wДалее", "9");
     
-    // Меню управления воротами
-    g_iGoalMenu = menu_create("\rУправление воротами", "HandleGoalMenu");
+    // menu_setprop(g_iGoalMenu, MPROP_EXIT, MEXIT_ALL);
     
-    menu_additem(g_iGoalMenu, "\wСдвинуть лево", "1");
-    menu_additem(g_iGoalMenu, "\wСдвинуть право", "2");
-    menu_additem(g_iGoalMenu, "\wОпустить низ", "3");
-    menu_additem(g_iGoalMenu, "\wПоднять вверх", "4");
-    menu_additem(g_iGoalMenu, "\wВращение +", "5");
-    menu_additem(g_iGoalMenu, "\wВращение -", "6");
-    menu_additem(g_iGoalMenu, "\wСохранить ворота", "7");
-    menu_additem(g_iGoalMenu, "\wУдалить ворота", "8");
-    menu_additem(g_iGoalMenu, "\wДалее", "9");
+    // // Меню управления мячом
+    // g_iBallMenu = menu_create("\rУправление мячом", "HandleBallMenu");
     
-    menu_setprop(g_iGoalMenu, MPROP_EXIT, MEXIT_ALL);
+    // menu_additem(g_iBallMenu, "\wСохранить мяч", "1");
+    // menu_additem(g_iBallMenu, "\wУдалить мяч", "2");
+    // menu_additem(g_iBallMenu, "\wВернуть мяч", "3");
     
-    // Меню управления мячом
-    g_iBallMenu = menu_create("\rУправление мячом", "HandleBallMenu");
-    
-    menu_additem(g_iBallMenu, "\wСохранить мяч", "1");
-    menu_additem(g_iBallMenu, "\wУдалить мяч", "2");
-    menu_additem(g_iBallMenu, "\wВернуть мяч", "3");
-    
-    menu_setprop(g_iBallMenu, MPROP_EXIT, MEXIT_ALL);
+    // menu_setprop(g_iBallMenu, MPROP_EXIT, MEXIT_ALL);
 }
 
 public CmdMainMenu(id) {
@@ -141,191 +138,225 @@ public CmdMainMenu(id) {
         return PLUGIN_HANDLED;
     }
     
-    menu_display(id, g_iMainMenu);
+    Show_MainMenu(id);
     return PLUGIN_HANDLED;
 }
 
-public HandleMainMenu(id, menu, item) {
-    if(item == MENU_EXIT) {
-        return PLUGIN_HANDLED;
+Show_MainMenu(id) {
+    new szMenu[512], iKeys = (1<<0|1<<9), 
+    iLen = formatex(szMenu, charsmax(szMenu), "\rФутбол \yАдмин Меню^n^n");
+
+    iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wУстановить ворота^n");
+    
+    if(!g_iBall) {
+        iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y2 \wУстановить мяч^n");
+        iKeys |= (1<<1);
     }
-    
-    new szKey[2], access, callback;
-    menu_item_getinfo(menu, item, access, szKey, sizeof szKey - 1, "", 0, callback);
-    
-    switch(str_to_num(szKey)) {
-        case 1: SetGoalPosition(id);
-        case 2: SetBallSpawn(id);
-        case 3: ShowGoalMenu(id);
-        case 4: ShowBallMenu(id);
-        case 5: {
-            SaveData();
-            client_print(id, print_chat, "* Все изменения сохранены!");
+    else iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\d2 Установить мяч^n");
+
+    if(ArraySize(g_aGoals)) {
+        iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y3 \wУправление воротами^n");
+        iKeys |= (1<<2);
+    }
+    else iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\d3 Управление воротами^n");
+
+    if(ArraySize(g_aGoals)) {
+        iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y4 \wУправление мячом^n");
+        iKeys |= (1<<3);
+    }
+    else iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\d4 Управление мячом^n");
+
+    formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y0 \rВыход");
+
+    return show_menu(id, iKeys, szMenu, -1, MENU_MAIN_ID);
+}
+
+public Handle_MainMenu(id, iKey) {
+    switch(iKey) {
+        case 0: {
+            SetGoalPosition(id);
+        }
+        case 1: {
+            SetBallSpawn(id);
+        }
+        case 2: {
+            Show_GoalsListMenu(id, g_iGoalPosition[id] = 0);
+        }
+        case 3: {
+            Show_BallMenu(id);
+        }
+        default: {
+            return PLUGIN_HANDLED;
         }
     }
-    
-    menu_display(id, g_iMainMenu);
+    return Show_MainMenu(id);
+}
+
+Show_GoalsListMenu(id, iPos) {
+    return PLUGIN_HANDLED;
+}
+Show_BallMenu(id) {
     return PLUGIN_HANDLED;
 }
 
-public HandleGoalMenu(id, menu, item) {
-    // client_print(id, print_chat, "HandleGoalMenu");
-    // if(item == MENU_EXIT) {
-    //     g_iEditingGoal[id] = 0;
-    //     fn_TargetGoal(id, 0)
-    //     menu_display(id, g_iMainMenu);
-    //     client_print(id, print_chat, "HandleGoalMenu MENU_EXIT");
-    //     return PLUGIN_HANDLED;
-    // }
-    new szKey[2], access, callback;
-    menu_item_getinfo(menu, item, access, szKey, sizeof szKey - 1, "", 0, callback);
+// public HandleGoalMenu(id, menu, item) {
+//     // client_print(id, print_chat, "HandleGoalMenu");
+//     // if(item == MENU_EXIT) {
+//     //     g_iEditingGoal[id] = 0;
+//     //     fn_TargetGoal(id, 0)
+//     //     menu_display(id, g_iMainMenu);
+//     //     client_print(id, print_chat, "HandleGoalMenu MENU_EXIT");
+//     //     return PLUGIN_HANDLED;
+//     // }
+//     new szKey[2], access, callback;
+//     menu_item_getinfo(menu, item, access, szKey, sizeof szKey - 1, "", 0, callback);
     
-    if(!g_iEditingGoal[id] || !is_valid_ent(g_iEditingGoal[id])) {
-        client_print(id, print_chat, "* Ворота не найдены!");
-        ShowGoalMenu(id);
-        return PLUGIN_HANDLED;
-    }
+//     if(!g_iEditingGoal[id] || !is_valid_ent(g_iEditingGoal[id])) {
+//         client_print(id, print_chat, "* Ворота не найдены!");
+//         ShowGoalMenu(id);
+//         return PLUGIN_HANDLED;
+//     }
     
-    new Float:vOrigin[3], Float:vAngles[3];
-    entity_get_vector(g_iEditingGoal[id], EV_VEC_origin, vOrigin);
-    entity_get_vector(g_iEditingGoal[id], EV_VEC_angles, vAngles);
+//     new Float:vOrigin[3], Float:vAngles[3];
+//     entity_get_vector(g_iEditingGoal[id], EV_VEC_origin, vOrigin);
+//     entity_get_vector(g_iEditingGoal[id], EV_VEC_angles, vAngles);
     
-    switch(str_to_num(szKey)) {
-        case 1: { // Сдвинуть лево
-            vOrigin[1] -= 10.0;
-            entity_set_origin(g_iEditingGoal[id], vOrigin);
-            client_print(id, print_chat, "* Ворота сдвинуты влево");
-        }
-        case 2: { // Сдвинуть право
-            vOrigin[1] += 10.0;
-            entity_set_origin(g_iEditingGoal[id], vOrigin);
-            client_print(id, print_chat, "* Ворота сдвинуты вправо");
-        }
-        case 3: { // Опустить низ
-            vOrigin[2] -= 10.0;
-            entity_set_origin(g_iEditingGoal[id], vOrigin);
-            client_print(id, print_chat, "* Ворота опущены");
-        }
-        case 4: { // Поднять вверх
-            vOrigin[2] += 10.0;
-            entity_set_origin(g_iEditingGoal[id], vOrigin);
-            client_print(id, print_chat, "* Ворота подняты");
-        }
-        case 5: { // Вращение +
-            vAngles[1] += 10.0;
-            if(vAngles[1] >= 360.0) vAngles[1] -= 360.0;
-            entity_set_vector(g_iEditingGoal[id], EV_VEC_angles, vAngles);
-            client_print(id, print_chat, "* Вращение ворот увеличено");
-        }
-        case 6: { // Вращение -
-            vAngles[1] -= 10.0;
-            if(vAngles[1] < 0.0) vAngles[1] += 360.0;
-            entity_set_vector(g_iEditingGoal[id], EV_VEC_angles, vAngles);
-            client_print(id, print_chat, "* Вращение ворот уменьшено");
-        }
-        case 7: { // Сохранить ворота
-            SaveData();
-            client_print(id, print_chat, "* Ворота сохранены!");
-        }
-        case 8: { // Удалить ворота
-            if(is_valid_ent(g_iEditingGoal[id])) {
-                RemoveGoal(id, g_iEditingGoal[id]);
-                client_print(id, print_chat, "* Ворота удалены!");
-                ShowGoalMenu(id);
-            }
-        }
-        case 9: { // Далее
-            if(ArraySize(g_aGoals) > 1) {
-                new iNextGoal = -1;
-                for(new i = 0; i < ArraySize(g_aGoals); i++) {
-                    new iGoal = ArrayGetCell(g_aGoals, i);
-                    if(iGoal == g_iEditingGoal[id]) {
-                        if(i < ArraySize(g_aGoals) - 1) {
-                            iNextGoal = ArrayGetCell(g_aGoals, i + 1);
-                        } else {
-                            iNextGoal = ArrayGetCell(g_aGoals, 0);
-                        }
-                        break;
-                    }
-                }
-                if(iNextGoal != -1 && is_valid_ent(iNextGoal)) {
-                    g_iEditingGoal[id] = iNextGoal;
-                    client_print(id, print_chat, "* Переключено на следующие ворота");
-                    fn_TargetGoal(id, 1);
-                }
-            } else {
-                client_print(id, print_chat, "* Других ворот нет");
-            }
-        }
-    }
+//     switch(str_to_num(szKey)) {
+//         case 1: { // Сдвинуть лево
+//             vOrigin[1] -= 10.0;
+//             entity_set_origin(g_iEditingGoal[id], vOrigin);
+//             client_print(id, print_chat, "* Ворота сдвинуты влево");
+//         }
+//         case 2: { // Сдвинуть право
+//             vOrigin[1] += 10.0;
+//             entity_set_origin(g_iEditingGoal[id], vOrigin);
+//             client_print(id, print_chat, "* Ворота сдвинуты вправо");
+//         }
+//         case 3: { // Опустить низ
+//             vOrigin[2] -= 10.0;
+//             entity_set_origin(g_iEditingGoal[id], vOrigin);
+//             client_print(id, print_chat, "* Ворота опущены");
+//         }
+//         case 4: { // Поднять вверх
+//             vOrigin[2] += 10.0;
+//             entity_set_origin(g_iEditingGoal[id], vOrigin);
+//             client_print(id, print_chat, "* Ворота подняты");
+//         }
+//         case 5: { // Вращение +
+//             vAngles[1] += 10.0;
+//             if(vAngles[1] >= 360.0) vAngles[1] -= 360.0;
+//             entity_set_vector(g_iEditingGoal[id], EV_VEC_angles, vAngles);
+//             client_print(id, print_chat, "* Вращение ворот увеличено");
+//         }
+//         case 6: { // Вращение -
+//             vAngles[1] -= 10.0;
+//             if(vAngles[1] < 0.0) vAngles[1] += 360.0;
+//             entity_set_vector(g_iEditingGoal[id], EV_VEC_angles, vAngles);
+//             client_print(id, print_chat, "* Вращение ворот уменьшено");
+//         }
+//         case 7: { // Сохранить ворота
+//             SaveData();
+//             client_print(id, print_chat, "* Ворота сохранены!");
+//         }
+//         case 8: { // Удалить ворота
+//             if(is_valid_ent(g_iEditingGoal[id])) {
+//                 RemoveGoal(id, g_iEditingGoal[id]);
+//                 client_print(id, print_chat, "* Ворота удалены!");
+//                 ShowGoalMenu(id);
+//             }
+//         }
+//         case 9: { // Далее
+//             if(ArraySize(g_aGoals) > 1) {
+//                 new iNextGoal = -1;
+//                 for(new i = 0; i < ArraySize(g_aGoals); i++) {
+//                     new iGoal = ArrayGetCell(g_aGoals, i);
+//                     if(iGoal == g_iEditingGoal[id]) {
+//                         if(i < ArraySize(g_aGoals) - 1) {
+//                             iNextGoal = ArrayGetCell(g_aGoals, i + 1);
+//                         } else {
+//                             iNextGoal = ArrayGetCell(g_aGoals, 0);
+//                         }
+//                         break;
+//                     }
+//                 }
+//                 if(iNextGoal != -1 && is_valid_ent(iNextGoal)) {
+//                     g_iEditingGoal[id] = iNextGoal;
+//                     client_print(id, print_chat, "* Переключено на следующие ворота");
+//                     fn_TargetGoal(id, 1);
+//                 }
+//             } else {
+//                 client_print(id, print_chat, "* Других ворот нет");
+//             }
+//         }
+//     }
     
-    menu_display(id, g_iGoalMenu);
-    return PLUGIN_HANDLED;
-}
+//     menu_display(id, g_iGoalMenu);
+//     return PLUGIN_HANDLED;
+// }
 
-public HandleBallMenu(id, menu, item) {
-    // client_print(id, print_chat, "HandleBallMenu");
-    // if(item == MENU_EXIT) {
-    //     menu_display(id, g_iMainMenu);
-    //     client_print(id, print_chat, "HandleBallMenu MENU_EXIT");
-    //     return PLUGIN_HANDLED;
-    // }
-    new szKey[2], access, callback;
-    menu_item_getinfo(menu, item, access, szKey, sizeof szKey - 1, "", 0, callback);
+// public HandleBallMenu(id, menu, item) {
+//     // client_print(id, print_chat, "HandleBallMenu");
+//     // if(item == MENU_EXIT) {
+//     //     menu_display(id, g_iMainMenu);
+//     //     client_print(id, print_chat, "HandleBallMenu MENU_EXIT");
+//     //     return PLUGIN_HANDLED;
+//     // }
+//     new szKey[2], access, callback;
+//     menu_item_getinfo(menu, item, access, szKey, sizeof szKey - 1, "", 0, callback);
     
-    switch(str_to_num(szKey)) {
-        case 1: { // Сохранить мяч
-            if(is_valid_ent(g_iBall)) {
-                entity_get_vector(g_iBall, EV_VEC_origin, g_vBallOrigin);
-                SaveData();
-                client_print(id, print_chat, "* Позиция мяча сохранена!");
-            } else {
-                client_print(id, print_chat, "* Мяч не найден!");
-            }
-        }
-        case 2: { // Удалить мяч
-            RemoveBallFromMap();
-            client_print(id, print_chat, "* Мяч удален!");
-        }
-        case 3: { // Вернуть мяч
-            ResetBall();
-            client_print(id, print_chat, "* Мяч возвращен на позицию!");
-        }
-    }
+//     switch(str_to_num(szKey)) {
+//         case 1: { // Сохранить мяч
+//             if(is_valid_ent(g_iBall)) {
+//                 entity_get_vector(g_iBall, EV_VEC_origin, g_vBallOrigin);
+//                 SaveData();
+//                 client_print(id, print_chat, "* Позиция мяча сохранена!");
+//             } else {
+//                 client_print(id, print_chat, "* Мяч не найден!");
+//             }
+//         }
+//         case 2: { // Удалить мяч
+//             RemoveBallFromMap();
+//             client_print(id, print_chat, "* Мяч удален!");
+//         }
+//         case 3: { // Вернуть мяч
+//             ResetBall();
+//             client_print(id, print_chat, "* Мяч возвращен на позицию!");
+//         }
+//     }
     
-    menu_display(id, g_iBallMenu);
-    return PLUGIN_HANDLED;
-}
+//     menu_display(id, g_iBallMenu);
+//     return PLUGIN_HANDLED;
+// }
 
-public ShowGoalMenu(id) {
-    if(ArraySize(g_aGoals) == 0) {
-        client_print(id, print_chat, "* Нет созданных ворот!");
-        menu_display(id, g_iMainMenu);
-        return;
-    }
+// public ShowGoalMenu(id) {
+//     if(ArraySize(g_aGoals) == 0) {
+//         client_print(id, print_chat, "* Нет созданных ворот!");
+//         menu_display(id, g_iMainMenu);
+//         return;
+//     }
     
-    // Найти первые валидные ворота
-    g_iEditingGoal[id] = 0;
-    for(new i = 0; i < ArraySize(g_aGoals); i++) {
-        new iGoal = ArrayGetCell(g_aGoals, i);
-        if(is_valid_ent(iGoal)) {
-            g_iEditingGoal[id] = iGoal;
-            break;
-        }
-    }
+//     // Найти первые валидные ворота
+//     g_iEditingGoal[id] = 0;
+//     for(new i = 0; i < ArraySize(g_aGoals); i++) {
+//         new iGoal = ArrayGetCell(g_aGoals, i);
+//         if(is_valid_ent(iGoal)) {
+//             g_iEditingGoal[id] = iGoal;
+//             break;
+//         }
+//     }
     
-    if(!g_iEditingGoal[id] || !is_valid_ent(g_iEditingGoal[id])) {
-        client_print(id, print_chat, "* Нет валидных ворот!");
-        menu_display(id, g_iMainMenu);
-        return;
-    }
-    fn_TargetGoal(id, 1);
-    menu_display(id, g_iGoalMenu);
-}
+//     if(!g_iEditingGoal[id] || !is_valid_ent(g_iEditingGoal[id])) {
+//         client_print(id, print_chat, "* Нет валидных ворот!");
+//         menu_display(id, g_iMainMenu);
+//         return;
+//     }
+//     fn_TargetGoal(id, 1);
+//     menu_display(id, g_iGoalMenu);
+// }
 
-public ShowBallMenu(id) {
-    menu_display(id, g_iBallMenu);
-}
+// public ShowBallMenu(id) {
+//     menu_display(id, g_iBallMenu);
+// }
 
 public SetBallSpawn(id) {
     new Float:vOrigin[3];
