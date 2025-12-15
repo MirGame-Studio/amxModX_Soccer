@@ -219,8 +219,8 @@ Show_GoalsListMenu(id, iPos) {
 		formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y8 \rВперёд^n\y9 \rНазад^n\y0 \rВыход");
 	}
 	else formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y9 \rНазад^n\y0 \rВыход");
-	client_print(id, print_chat, "Show_GoalsListMenu end menu is %d", show_menu(id, iKeys, szMenu, -1, MENU_GOALS_LIST_ID););
-	return;
+	client_print(id, print_chat, "Show_GoalsListMenu end menu is %d", show_menu(id, iKeys, szMenu, -1, MENU_GOALS_LIST_ID));
+	return 1;
 }
 
 public Handle_GoalsListMenu(id, iKey)
