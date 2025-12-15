@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.3.5"
+#define PLUGIN_VERSION "1.3.6"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -261,15 +261,21 @@ Show_GoalUpdateMenu(id, iPos) {
 	new Float:vOrigin[3], Float:vAngles[3];
 	entity_get_vector(iGoal, EV_VEC_origin, vOrigin);
 	entity_get_vector(iGoal, EV_VEC_angles, vAngles);
+	new szOrigin[3][4], szAngles[3][4];
+	for(new i = 0; i < 3; i++) {
+		float_to_str(vOrigin[i], szOrigin[i], 4);
+		float_to_str(vAngles[i], szAngles[i], 4);
+	}
 
-	new szMenu[512], iKeys = (1<<0|1<<1|1<<2|1<<3|1<<4|1<<5|1<<6|1<<8|1<<9), 
+	new szMenu[512], iKeys = (1<<0|1<<1|1<<2|1<<3|1<<4|1<<5|1<<6|1<<71<<8|1<<9), 
 	iLen = formatex(szMenu, charsmax(szMenu), "\yУправление воротами \w[\r%s\w] [\r%d\w|\r2]^n^n", iPos ? "Вращение" : "Перемещение", iPos + 1);
 	
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \r-\w_____\r%d\w_____\r+ \y2^n", iPos ? vOrigin[0] : vAngles[0]);
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y3 \r-\w_____\r%d\w_____\r+ \y4^n", iPos ? vOrigin[1] : vAngles[1]);
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y5 \r-\w_____\r%d\w_____\r+ \y6^n", iPos ? vOrigin[2] : vAngles[2]);
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \r-\w_____\r%s\w_____\r+ \y2^n", iPos ? szOrigin[0] : szAngles[0]);
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y3 \r-\w_____\r%s\w_____\r+ \y4^n", iPos ? szOrigin[1] : szAngles[1]);
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y5 \r-\w_____\r%s\w_____\r+ \y6^n", iPos ? szOrigin[2] : szAngles[2]);
 	
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y7 \wпереключить на \r%s^n", iPos ? "Перемещение" : "Вращение");
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y8 \wУдалить ворота^n");
 	formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y9 \rНазад^n\y0 \rВыход");
 	return show_menu(id, iKeys, szMenu, -1, MENU_GOAL_UPDATE_ID);
 }
@@ -278,6 +284,11 @@ public Handle_GoalUpdateMenu(id, iKey) {
 	switch(iKey) {
 		case 6: {
 			return Show_GoalUpdateMenu(id, ++g_iMenuPosition[id]);
+		}
+		case 7: {
+			RemoveGoal(id)
+			g_iEditingGoal[id] = -1
+			return Show_GoalsListMenu(id, g_iMenuPosition[id] = 0);
 		}
 		case 8: {
 			SetTargetGoal(id, -1);
@@ -370,7 +381,7 @@ SetTargetGoal(id, iTargetGoal) {
 		}
 	}
 	else {
-		iGoal = ArrayGetCell(g_aGoals, iTargetGoal);
+		new iGoal = ArrayGetCell(g_aGoals, iTargetGoal);
 		set_render(iGoal, kRenderFxGlowShell, 255, 0, 0, kRenderNormal, 0);
 	}
 	g_iEditingGoal[id] = iTargetGoal;
