@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.3.3"
+#define PLUGIN_VERSION "1.3.4"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -265,9 +265,9 @@ Show_GoalUpdateMenu(id, iPos) {
 	new szMenu[512], iKeys = (1<<0|1<<1|1<<2|1<<3|1<<4|1<<5|1<<6|1<<8|1<<9), 
 	iLen = formatex(szMenu, charsmax(szMenu), "\yУправление воротами \w[\r%s\w] [\r%d\w|\r2]^n^n", iPos ? "Вращение" : "Перемещение", iPos + 1);
 	
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \r-\w_____\r%F\w_____\r+ \y2^n", iPos ? vOrigin[0] : vAngles[0]);
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y3 \r-\w_____\r%F\w_____\r+ \y4^n", iPos ? vOrigin[1] : vAngles[1]);
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y5 \r-\w_____\r%F\w_____\r+ \y6^n", iPos ? vOrigin[2] : vAngles[2]);
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \r-\w_____\r%d\w_____\r+ \y2^n", iPos ? vOrigin[0] : vAngles[0]);
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y3 \r-\w_____\r%d\w_____\r+ \y4^n", iPos ? vOrigin[1] : vAngles[1]);
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y5 \r-\w_____\r%d\w_____\r+ \y6^n", iPos ? vOrigin[2] : vAngles[2]);
 	
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y7 \wпереключить на \r%s^n", iPos ? "Перемещение" : "Вращение");
 	formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y9 \rНазад^n\y0 \rВыход");
@@ -367,16 +367,15 @@ SetTargetGoal(id, iTargetGoal) {
 		if(iTargetGoal == -1) {
 			new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
 			set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
-			g_iEditingGoal[id] = iTargetGoal;
 		}
 		else {
 			new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
 			set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
-			g_iEditingGoal[id] = iTargetGoal;
-			iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
+			iGoal = ArrayGetCell(g_aGoals, iTargetGoal);
 			set_render(iGoal, kRenderFxGlowShell, 255, 0, 0, kRenderNormal, 0);
 		}
 	}
+	g_iEditingGoal[id] = iTargetGoal;
 }
 
 public CreateGoal(pPlayer, Float:vOrigin[3], Float:vAngles[3]) {
