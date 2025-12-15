@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.3.2"
+#define PLUGIN_VERSION "1.3.3"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -176,7 +176,7 @@ Show_GoalsListMenu(id, iPos) {
 	new iKeys = (1<<8|1<<9), b;
 	for(new a = iStart; a < iEnd; a++) {
 		iKeys |= (1<<b);
-		iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y%d \wВорота №%d^n", ++b, iPos * PLAYERS_PER_PAGE + b + 1);
+		iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y%d \wВорота %d^n", ++b, iPos * PLAYERS_PER_PAGE + b + 1);
 	}
 
 	for(new i = b; i < PLAYERS_PER_PAGE; i++) iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n");
@@ -219,7 +219,7 @@ Show_BallMenu(id) {
 		iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y2 \wУдалить мяч^n");
 		iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y3 \wВернуть мяч^n");
 		iKeys |= (1<<1|1<<2);
-	} else iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\d2 \wУдалить мяч^n3 Вернуть мяч^n");
+	} else iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\d2 Удалить мяч^n3 Вернуть мяч^n");
 
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y9 \rНазад");
 	formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y0 \rВыход");
@@ -265,9 +265,9 @@ Show_GoalUpdateMenu(id, iPos) {
 	new szMenu[512], iKeys = (1<<0|1<<1|1<<2|1<<3|1<<4|1<<5|1<<6|1<<8|1<<9), 
 	iLen = formatex(szMenu, charsmax(szMenu), "\yУправление воротами \w[\r%s\w] [\r%d\w|\r2]^n^n", iPos ? "Вращение" : "Перемещение", iPos + 1);
 	
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \r-\w_____\r%f\w_____\r+ \y2^n", iPos ? vOrigin[0] : vAngles[0]);
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y3 \r-\w_____\r%f\w_____\r+ \y4^n", iPos ? vOrigin[1] : vAngles[1]);
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y5 \r-\w_____\r%f\w_____\r+ \y6^n", iPos ? vOrigin[2] : vAngles[2]);
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \r-\w_____\r%F\w_____\r+ \y2^n", iPos ? vOrigin[0] : vAngles[0]);
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y3 \r-\w_____\r%F\w_____\r+ \y4^n", iPos ? vOrigin[1] : vAngles[1]);
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y5 \r-\w_____\r%F\w_____\r+ \y6^n", iPos ? vOrigin[2] : vAngles[2]);
 	
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y7 \wпереключить на \r%s^n", iPos ? "Перемещение" : "Вращение");
 	formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y9 \rНазад^n\y0 \rВыход");
@@ -280,6 +280,7 @@ public Handle_GoalUpdateMenu(id, iKey) {
 			return Show_GoalUpdateMenu(id, ++g_iMenuPosition[id]);
 		}
 		case 8: {
+			SetTargetGoal(id, -1);
 			return Show_GoalsListMenu(id, g_iMenuPosition[id] = 0);
 		}
 		case 9: {
@@ -361,16 +362,20 @@ public RemoveBall() {
 
 SetTargetGoal(id, iTargetGoal) {
 	client_print(id, print_chat, "SetTargetGoal %d : %d", iTargetGoal, g_iEditingGoal[id]);
-	if(iTargetGoal == -1 && g_iEditingGoal[id] != -1) {
-		new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
-		set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
-		g_iEditingGoal[id] = iTargetGoal;
-	} else {
-		new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
-		set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
-		g_iEditingGoal[id] = iTargetGoal;
-		iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
-		set_render(iGoal, kRenderFxGlowShell, 255, 0, 0, kRenderNormal, 0);
+
+	if(g_iEditingGoal[id] != -1) {
+		if(iTargetGoal == -1) {
+			new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
+			set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
+			g_iEditingGoal[id] = iTargetGoal;
+		}
+		else {
+			new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
+			set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
+			g_iEditingGoal[id] = iTargetGoal;
+			iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
+			set_render(iGoal, kRenderFxGlowShell, 255, 0, 0, kRenderNormal, 0);
+		}
 	}
 }
 
