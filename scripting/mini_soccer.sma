@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.7"
+#define PLUGIN_VERSION "1.2.7.1"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -248,6 +248,10 @@ Show_BallMenu(id) {
 }
 
 Show_GoalUpdateMenu(id, iPos) {
+    return PLUGIN_HANDLED;
+}
+
+public Handle_GoalUpdateMenu(id, iKey) {
     return PLUGIN_HANDLED;
 }
 
