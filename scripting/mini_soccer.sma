@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.6.1"
+#define PLUGIN_VERSION "1.2.7"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -20,6 +20,7 @@ new const GOAL_CLASSNAME[] = "football_goal";
 new g_iBall;
 new Float:g_vBallOrigin[3];
 new Array:g_aGoals;
+new g_iGoalSize;
 new g_iTrailSprite;
 new g_iGlowSprite;
 
@@ -32,12 +33,12 @@ MENU_GOALS_LIST_ID[] = "GoalListMenu",
 MENU_GOAL_UPDATE_ID[] = "GoalUpdate",
 MENU_BALL_ID[] = "BallMenu";
 
-new g_iGoalPosition[33];
-new g_iEditingGoal[33];
+new const PLAYERS_PER_PAGE = 7;
+new g_iMenuPosition[33], g_iEditingGoal[33];
 
 // Ball return system
 new Float:g_flLastBallTouch;
-new g_iBallReturnTask;
+new g_bBallTouch = false;
 
 public plugin_init() {
     register_plugin(PLUGIN_NAME, PLUGIN_VERSION, PLUGIN_AUTHOR);
@@ -83,8 +84,7 @@ public plugin_init() {
     // Load data
     LoadData();
     
-    // Ball return task
-    g_iBallReturnTask = set_task(1.0, "TaskCheckBallReturn", .flags = "b");
+    set_task(1.0, "TaskCheckBallReturn", .flags = "b");
 }
 
 public plugin_precache() {
@@ -98,7 +98,6 @@ public plugin_precache() {
 
 public plugin_end() {
     ArrayDestroy(g_aGoals);
-    remove_task(g_iBallReturnTask);
 }
 
 public CreateMenus() {
@@ -180,7 +179,7 @@ public Handle_MainMenu(id, iKey) {
             SetBallSpawn(id);
         }
         case 2: {
-            Show_GoalsListMenu(id, g_iGoalPosition[id] = 0);
+            Show_GoalsListMenu(id, g_iMenuPosition[id] = 0);
         }
         case 3: {
             Show_BallMenu(id);
@@ -193,9 +192,62 @@ public Handle_MainMenu(id, iKey) {
 }
 
 Show_GoalsListMenu(id, iPos) {
+    if(iPos < 0) {
+        return Show_MainMenu(id);
+    }
+    new iStart = iPos * PLAYERS_PER_PAGE;
+	if(iStart > g_iGoalSize) iStart = g_iGoalSize;
+	iStart = iStart - (iStart % PLAYERS_PER_PAGE);
+	g_iMenuPosition[id] = iStart / PLAYERS_PER_PAGE;
+	new iEnd = iStart + PLAYERS_PER_PAGE;
+	if(iEnd > g_iGoalSize) iEnd = g_iGoalSize + (iPos ? 0 : 1);
+	new szMenu[512], iLen, iPagesNum = (g_iGoalSize / PLAYERS_PER_PAGE + ((g_iGoalSize % PLAYERS_PER_PAGE) ? 1 : 0));
+	iLen = formatex(szMenu, charsmax(szMenu), "\y%L Выбор ворот \w[\r%d\w|\r%d]^n^n", iPos + 1, iPagesNum);
+	new iKeys = (1<<8|1<<9), b;
+	for(new a = iStart; a < iEnd; a++)
+	{
+		iKeys |= (1<<b);
+		iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y%d \wВорота №%d^n", ++b, iPos * PLAYERS_PER_PAGE + b);
+	}
+	for(new i = b; i < PLAYERS_PER_PAGE; i++) iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n");
+	if(iEnd < g_iGoalSize)
+	{
+		iKeys |= (1<<7);
+		formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y8 \rВперёд^n\y9 \rНазад^n\y0 \rВыход");
+	}
+	else formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y9 \rНазад^n\y0 \rВыход");
+	return show_menu(id, iKeys, szMenu, -1, MENU_GOALS_LIST_ID);
+}
+
+public Handle_GoalsListMenu(id, iKey)
+{
+	switch(iKey)
+	{
+		case 7: {
+            return Show_GoalsListMenu(id, ++g_iMenuPosition[id]);
+        }
+		case 8: {
+            return Show_GoalsListMenu(id, --g_iMenuPosition[id]);
+        
+        }
+        case 9: {
+            return PLUGIN_HANDLED;
+        }
+		default:
+		{
+			new iTargetGoal = g_iMenuPosition[id] * PLAYERS_PER_PAGE + iKey;
+			SetTargetGoal(id, iTargetGoal);
+            Show_GoalUpdateMenu(id, g_iMenuPosition[id] = 0);
+		}
+	}
+	return PLUGIN_HANDLED;
+}
+
+Show_BallMenu(id) {
     return PLUGIN_HANDLED;
 }
-Show_BallMenu(id) {
+
+Show_GoalUpdateMenu(id, iPos) {
     return PLUGIN_HANDLED;
 }
 
@@ -362,15 +414,20 @@ public SetGoalPosition(id) {
     new Float:vOrigin[3], Float:vAngles[3];
     entity_get_vector(id, EV_VEC_origin, vOrigin);
     entity_get_vector(id, EV_VEC_angles, vAngles);
+    vOrigin[2] -= 35.0;
+    vAngles[2] = 0.0;
     
-    new iGoal = CreateGoal(id, vOrigin, vAngles);
+    g_iEditingGoal[id] = CreateGoal(id, vOrigin, vAngles);
+    g_iGoalSize = ArraySize(g_aGoals);
     SaveData();
     client_print(id, print_chat, "* Ворота установлены!");
+    Show_GoalUpdateMenu(id, g_iMenuPosition[id] = 0);
 }
 
 public SetBallSpawn(id) {
     new Float:vOrigin[3];
     entity_get_vector(id, EV_VEC_origin, vOrigin);
+    vOrigin[2] -= 35;
     
     g_vBallOrigin = vOrigin;
     
@@ -392,6 +449,14 @@ public RemoveBallFromMap() {
     }
 }
 
+SetTargetGoal(id, iTargetGoal) {
+    set_render(g_iEditingGoal[id], kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
+    if(iTargetGoal) {
+        set_render(g_iEditingGoal[id] = iTargetGoal, kRenderFxGlowShell, 0, 0, 255, kRenderNormal, 0)
+    } 
+    else g_iEditingGoal[id] = iTargetGoal;
+}
+
 public CreateGoal(pPlayer, Float:vOrigin[3], Float:vAngles[3]) {
     new iGoal = create_entity("info_target");
     
@@ -401,12 +466,15 @@ public CreateGoal(pPlayer, Float:vOrigin[3], Float:vAngles[3]) {
         entity_set_int(iGoal, EV_INT_movetype, MOVETYPE_NONE);
         entity_set_model(iGoal, GOAL_MODEL);
         entity_set_size(iGoal, Float:{-32.0, -32.0, 0.0}, Float:{32.0, 32.0, 64.0});
-        vOrigin[2] -= 35;
-        entity_set_origin(iGoal, vOrigin);
+        if(pPlayer) {
+            fm_get_aiming_position(pPlayer, vOrigin)
+            entity_set_origin(iGoal, vOrigin);
+        } else {
+            entity_set_origin(iGoal, vOrigin);
+        }
         entity_set_vector(iGoal, EV_VEC_angles, vAngles);
         
         ArrayPushCell(g_aGoals, iGoal);
-        GoalEffect(iGoal)
         return iGoal;
     }
     
@@ -445,10 +513,6 @@ public RemoveGoal(id, iGoal) {
 }
 
 public CreateBall(pPlayer) {
-    if(g_vBallOrigin[0] == 0.0 && g_vBallOrigin[1] == 0.0 && g_vBallOrigin[2] == 0.0) {
-        return;
-    }
-    
     g_iBall = create_entity("info_target");
     
     if(is_valid_ent(g_iBall)) {
@@ -461,15 +525,12 @@ public CreateBall(pPlayer) {
             fm_get_aiming_position(pPlayer, g_vBallOrigin)
             entity_set_origin(g_iBall, g_vBallOrigin);
         } else {
-            g_vBallOrigin[2] -= 35;
             entity_set_origin(g_iBall, g_vBallOrigin);
         }
         entity_set_float(g_iBall, EV_FL_framerate, 1.0);
         entity_set_int(g_iBall, EV_INT_sequence, 0);
         entity_set_float(g_iBall, EV_FL_nextthink, get_gametime() + 0.05);
-        
-        // Инициализация времени последнего касания
-        g_flLastBallTouch = get_gametime();
+        g_bBallTouch = false;
     }
 }
 
@@ -480,9 +541,7 @@ public ResetBall() {
         entity_set_int(g_iBall, EV_INT_movetype, MOVETYPE_BOUNCE);
         entity_set_size(g_iBall, Float:{-15.0, -15.0, 0.0}, Float:{15.0, 15.0, 12.0});
         entity_set_int(g_iBall, EV_INT_iuser1, 0);
-        
-        // Сброс таймера возврата
-        g_flLastBallTouch = get_gametime();
+        g_bBallTouch = false;
     }
 }
 
@@ -494,9 +553,6 @@ public EventRoundStart() {
             return;
         }
     }
-    
-    // Сброс таймера возврата мяча
-    g_flLastBallTouch = get_gametime();
 }
 
 public FwdPlayerPreThink(id) {
@@ -643,7 +699,7 @@ public KickBall(id) {
     entity_set_int(g_iBall, EV_INT_iuser1, 0);
     entity_set_vector(g_iBall, EV_VEC_velocity, vVelocity);
     
-    // Обновление времени последнего касания
+    g_bBallTouch = true;
     g_flLastBallTouch = get_gametime();
 }
 
@@ -658,7 +714,7 @@ public FwdTouchPlayer(iBall, id) {
         entity_set_int(iBall, EV_INT_iuser1, id);
         set_user_maxspeed(id, get_pcvar_float(cvar_ball_speed));
         
-        // Обновление времени последнего касания
+        g_bBallTouch = true;
         g_flLastBallTouch = get_gametime();
     }
 }
@@ -675,13 +731,11 @@ public FwdTouchWorld(iBall, iWorld) {
         entity_set_vector(iBall, EV_VEC_velocity, vVelocity);
         emit_sound(iBall, CHAN_ITEM, BALL_BOUNCE_SOUND, 1.0, ATTN_NORM, 0, PITCH_NORM);
         
-        // Обновление времени последнего касания
         g_flLastBallTouch = get_gametime();
     }
 }
 
 public FwdTouchGoal(iBall, iGoal) {
-    // Гол забит!
     GoalEffect(iGoal);
     ResetBall();
 }
@@ -731,7 +785,7 @@ public TaskCheckBallReturn() {
     entity_get_vector(g_iBall, EV_VEC_origin, vOrigin);
     
     // Проверка если мяч не двигается и прошло больше времени чем cvar
-    if(floatround(vector_length(vVelocity)) <= 10) {
+    if(floatround(vector_length(vVelocity)) <= 10 && g_bBallTouch) {
         if(get_gametime() - g_flLastBallTouch >= get_pcvar_float(cvar_ball_return_time)) {
             if(vOrigin[0] != g_vBallOrigin[0] && vOrigin[1] != g_vBallOrigin[1] && vOrigin[2] != g_vBallOrigin[2])
             {
@@ -916,25 +970,10 @@ public SaveData() {
 }
 
 public fn_TargetGoal(id, give) {
-    if(give) {
-        new iTargetGoal = g_iEditingGoal[id];
-        for(new i = 0; i < ArraySize(g_aGoals); i++) {
-            new iGoal = ArrayGetCell(g_aGoals, i);
-            if(iGoal == iTargetGoal) {
-                set_render(iGoal, kRenderFxGlowShell, 0, 0, 255, kRenderNormal, 0)
-            }
-            else set_render(id, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
-        }   
-    } else {
-        for(new i = 0; i < ArraySize(g_aGoals); i++) {
-            new iGoal = ArrayGetCell(g_aGoals, i);
-            set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
-        } 
-    }
+
 }
 
-stock fm_get_aiming_position(pPlayer, Float:vecReturn[3])
-{
+stock fm_get_aiming_position(pPlayer, Float:vecReturn[3]) {
 	new Float:vecOrigin[3], Float:vecViewOfs[3], Float:vecAngle[3], Float:vecForward[3];
 	pev(pPlayer, pev_origin, vecOrigin);
 	pev(pPlayer, pev_view_ofs, vecViewOfs);
