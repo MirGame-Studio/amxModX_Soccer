@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.3"
+#define PLUGIN_VERSION "1.3.1"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -17,12 +17,9 @@ new const GOAL_SPRITE[] = "sprites/laserbeam.spr";
 new const BALL_CLASSNAME[] = "football_ball";
 new const GOAL_CLASSNAME[] = "football_goal";
 
-new g_iBall;
-new Float:g_vBallOrigin[3];
-new Array:g_aGoals;
-new g_iGoalSize;
-new g_iTrailSprite;
-new g_iGlowSprite;
+new g_iBall, Float:g_vBallOrigin[3];
+new g_iGoalSize, Array:g_aGoals;
+new g_iGlowSprite, g_iTrailSprite;
 
 new cvar_ball_speed, cvar_ball_distance, cvar_ball_return_time;
 
@@ -40,24 +37,19 @@ new g_bBallTouch = false;
 public plugin_init() {
 	register_plugin(PLUGIN_NAME, PLUGIN_VERSION, PLUGIN_AUTHOR);
 	
-	// CVars
 	cvar_ball_speed = register_cvar("football_speed", "200.0");
 	cvar_ball_distance = register_cvar("football_distance", "520");
 	cvar_ball_return_time = register_cvar("football_return_time", "20.0");
 	
-	// Events
 	register_event("HLTV", "EventRoundStart", "a", "1=0", "2=0");
 	
-	// Forwards
 	RegisterHam(Ham_ObjectCaps, "player", "FwdHamObjectCaps", 1);
 	register_forward(FM_PlayerPreThink, "FwdPlayerPreThink");
 	
-	// Ball think and touch
 	register_think(BALL_CLASSNAME, "FwdThinkBall");
 	register_touch(BALL_CLASSNAME, "player", "FwdTouchPlayer");
 	register_touch(BALL_CLASSNAME, GOAL_CLASSNAME, "FwdTouchGoal");
 	
-	// World entities touch
 	new const szEntities[][] = {
 		"worldspawn", "func_wall", "func_door", "func_door_rotating",
 		"func_wall_toggle", "func_breakable", "func_pushable", "func_train",
@@ -68,17 +60,13 @@ public plugin_init() {
 		register_touch(BALL_CLASSNAME, szEntities[i], "FwdTouchWorld");
 	}
 
-	// Commands
 	register_clcmd("say /football", "CmdMainMenu", ADMIN_RCON);
 	register_clcmd("say /fball", "CmdMainMenu", ADMIN_RCON);
 	
-	// Initialize goals array
 	g_aGoals = ArrayCreate(_, 1);
 	
-	// Create menus
 	CreateMenus();
 	
-	// Load data
 	LoadData();
 	
 	set_task(1.0, "TaskCheckBallReturn", .flags = "b");
@@ -177,6 +165,7 @@ Show_GoalsListMenu(id, iPos) {
 	new iEnd = iStart + PLAYERS_PER_PAGE;
 	if(iEnd > g_iGoalSize) iEnd = g_iGoalSize;
 	new szMenu[512], iLen, iPagesNum = (g_iGoalSize / PLAYERS_PER_PAGE + ((g_iGoalSize % PLAYERS_PER_PAGE) ? 1 : 0));
+	
 	switch(iPagesNum) {
 		case 0: {
 			client_print(id, print_chat, "* Ворот не найдено");
@@ -184,11 +173,13 @@ Show_GoalsListMenu(id, iPos) {
 		}
 		default: iLen = formatex(szMenu, charsmax(szMenu), "\yВыбор ворот \w[\r%d\w|\r%d]^n^n", iPos + 1, iPagesNum);
 	}
+
 	new iKeys = (1<<8|1<<9), b;
 	for(new a = iStart; a < iEnd; a++) {
 		iKeys |= (1<<b);
 		iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y%d \wВорота №%d^n", ++b, iPos * PLAYERS_PER_PAGE + b + 1);
 	}
+
 	for(new i = b; i < PLAYERS_PER_PAGE; i++) iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n");
 	if(iEnd < g_iGoalSize) {
 		iKeys |= (1<<7);
@@ -199,10 +190,8 @@ Show_GoalsListMenu(id, iPos) {
 	return show_menu(id, iKeys, szMenu, -1, MENU_GOALS_LIST_ID);
 }
 
-public Handle_GoalsListMenu(id, iKey)
-{
-	switch(iKey)
-	{
+public Handle_GoalsListMenu(id, iKey) {
+	switch(iKey) {
 		case 7: {
 			return Show_GoalsListMenu(id, ++g_iMenuPosition[id]);
 		}
@@ -223,15 +212,15 @@ public Handle_GoalsListMenu(id, iKey)
 }
 
 Show_BallMenu(id) {
-	new szMenu[512], iKeys = (1<<0|1<<1|1<<8|1<<9), 
+	new szMenu[512], iKeys = (1<<0|1<<8|1<<9), 
 	iLen = formatex(szMenu, charsmax(szMenu), "\yУправление мячом^n^n");
 
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wУстановить мяч^n");
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y2 \wУдалить мяч^n");
 	if(g_iBall) {
+		iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y2 \wУдалить мяч^n");
 		iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y3 \wВернуть мяч^n");
-		iKeys |= (1<<2);
-	} else iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\d3 Вернуть мяч^n");
+		iKeys |= (1<<1|1<<2);
+	} else iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\d2 \wУдалить мяч^n3 Вернуть мяч^n");
 
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y9 \rНазад");
 	formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y0 \rВыход");
@@ -262,7 +251,7 @@ public Handle_BallMenu(id, iKey) {
 
 Show_GoalUpdateMenu(id, iPos) {
 	if(iPos < 0) {
-		SetTargetGoal(id, g_iEditingGoal[id] = -1);
+		SetTargetGoal(id, -1);
 		return Show_GoalsListMenu(id, g_iMenuPosition[id] = 0);
 	}
 	if(iPos == 2) {
@@ -275,20 +264,19 @@ Show_GoalUpdateMenu(id, iPos) {
 	entity_get_vector(iGoal, EV_VEC_angles, vAngles);
 
 	new szMenu[512], iKeys = (1<<0|1<<1|1<<2|1<<3|1<<4|1<<5|1<<6|1<<8|1<<9), 
-	iLen = formatex(szMenu, charsmax(szMenu), "\yУправление воротами \w[\r%s\w] [\r%d\w|\r2]^n^n", iPos ? "Перемещение" : "Вращение", iPos + 1);
+	iLen = formatex(szMenu, charsmax(szMenu), "\yУправление воротами \w[\r%s\w] [\r%d\w|\r2]^n^n", iPos ? "Вращение" : "Перемещение", iPos + 1);
 	
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \r-\w_____\r%d\w_____\r+ \y2^n", iPos ? vOrigin[0] : vAngles[0]);
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y3 \r-\w_____\r%d\w_____\r+ \y4^n", iPos ? vOrigin[1] : vAngles[1]);
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y5 \r-\w_____\r%d\w_____\r+ \y6^n", iPos ? vOrigin[2] : vAngles[2]);
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \r-\w_____\r%f\w_____\r+ \y2^n", iPos ? vOrigin[0] : vAngles[0]);
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y3 \r-\w_____\r%f\w_____\r+ \y4^n", iPos ? vOrigin[1] : vAngles[1]);
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y5 \r-\w_____\r%f\w_____\r+ \y6^n", iPos ? vOrigin[2] : vAngles[2]);
 	
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y7 \wпереключить на \r%s^n", iPos ? "Вращение" : "Перемещение");
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y7 \wпереключить на \r%s^n", iPos ? "Перемещение" : "Вращение");
 	formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y9 \rНазад^n\y0 \rВыход");
 	return show_menu(id, iKeys, szMenu, -1, MENU_GOAL_UPDATE_ID);
 }
 
 public Handle_GoalUpdateMenu(id, iKey) {
-	switch(iKey)
-	{
+	switch(iKey) {
 		case 6: {
 			return Show_GoalUpdateMenu(id, ++g_iMenuPosition[id]);
 		}
@@ -296,7 +284,7 @@ public Handle_GoalUpdateMenu(id, iKey) {
 			return Show_GoalUpdateMenu(id, --g_iMenuPosition[id]);
 		}
 		case 9: {
-			SetTargetGoal(id, g_iEditingGoal[id] = -1);
+			SetTargetGoal(id, -1);
 			return PLUGIN_HANDLED;
 		}
 		default: {
@@ -354,7 +342,6 @@ public SetBallSpawn(id) {
 	
 	g_vBallOrigin = vOrigin;
 	
-	// Создать/обновить мяч если существует
 	if(!is_valid_ent(g_iBall)) {
 		CreateBall(id);
 	} else {
@@ -374,9 +361,13 @@ public RemoveBall() {
 }
 
 SetTargetGoal(id, iTargetGoal) {
-	new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
-	set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
-	if(iTargetGoal != g_iEditingGoal[id]) {
+	if(iTargetGoal == -1) {
+		new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
+		set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
+		g_iEditingGoal[id] = iTargetGoal;
+	} else {
+		new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
+		set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
 		g_iEditingGoal[id] = iTargetGoal;
 		iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
 		set_render(iGoal, kRenderFxGlowShell, 255, 0, 0, kRenderNormal, 0);
@@ -414,8 +405,6 @@ public RemoveGoal(id) {
 		remove_entity(iGoal);
 		
 		ArrayDeleteItem(g_aGoals, g_iEditingGoal[id]);
-		g_iEditingGoal[id] = -1;
-		SetTargetGoal(id, g_iEditingGoal[id])
 		SaveData();
 	}
 }
@@ -697,7 +686,6 @@ public TaskCheckBallReturn() {
 	new Float:vOrigin[3];
 	entity_get_vector(g_iBall, EV_VEC_origin, vOrigin);
 	
-	// Проверка если мяч не двигается и прошло больше времени чем cvar
 	if(floatround(vector_length(vVelocity)) <= 10 && g_bBallTouch) {
 		if(get_gametime() - g_flLastBallTouch >= get_pcvar_float(cvar_ball_return_time)) {
 			if(vOrigin[0] != g_vBallOrigin[0] && vOrigin[1] != g_vBallOrigin[1] && vOrigin[2] != g_vBallOrigin[2])
@@ -896,22 +884,19 @@ stock fm_get_aiming_position(pPlayer, Float:vecReturn[3]) {
 	get_tr2(0, TR_vecEndPos, vecReturn);
 }
 
-stock xs_vec_add(const Float:vec1[], const Float:vec2[], Float:out[])
-{
+stock xs_vec_add(const Float:vec1[], const Float:vec2[], Float:out[]) {
 	out[0] = vec1[0] + vec2[0];
 	out[1] = vec1[1] + vec2[1];
 	out[2] = vec1[2] + vec2[2];
 }
 
-stock xs_vec_mul_scalar(const Float:vec[], Float:scalar, Float:out[])
-{
+stock xs_vec_mul_scalar(const Float:vec[], Float:scalar, Float:out[]) {
 	out[0] = vec[0] * scalar;
 	out[1] = vec[1] * scalar;
 	out[2] = vec[2] * scalar;
 }
 
-public set_render(iGoal, iRenderFx, iRed, iGreen, iBlue, iRenderMode, iRenderAmt)
-{
+public set_render(iGoal, iRenderFx, iRed, iGreen, iBlue, iRenderMode, iRenderAmt) {
 	new Float:flRenderColor[3];
 	flRenderColor[0] = float(iRed);
 	flRenderColor[1] = float(iGreen);
