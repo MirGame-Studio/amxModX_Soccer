@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.3.4"
+#define PLUGIN_VERSION "1.3.5"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -363,17 +363,15 @@ public RemoveBall() {
 SetTargetGoal(id, iTargetGoal) {
 	client_print(id, print_chat, "SetTargetGoal %d : %d", iTargetGoal, g_iEditingGoal[id]);
 
-	if(g_iEditingGoal[id] != -1) {
-		if(iTargetGoal == -1) {
+	if(iTargetGoal == -1) {
+		if(g_iEditingGoal[id] != -1) {
 			new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
 			set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
 		}
-		else {
-			new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
-			set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
-			iGoal = ArrayGetCell(g_aGoals, iTargetGoal);
-			set_render(iGoal, kRenderFxGlowShell, 255, 0, 0, kRenderNormal, 0);
-		}
+	}
+	else {
+		iGoal = ArrayGetCell(g_aGoals, iTargetGoal);
+		set_render(iGoal, kRenderFxGlowShell, 255, 0, 0, kRenderNormal, 0);
 	}
 	g_iEditingGoal[id] = iTargetGoal;
 }
