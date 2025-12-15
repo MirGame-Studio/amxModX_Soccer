@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.3.8"
+#define PLUGIN_VERSION "1.3.8.1"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -170,7 +170,7 @@ Show_GoalsListMenu(id, iPos) {
 			client_print(id, print_chat, "* Ворот не найдено");
 			return Show_MainMenu(id);
 		}
-		default: iLen = formatex(szMenu, charsmax(szMenu), "\yВыбор ворот \w[\r%d\w|\r%d]^n^n", iPos + 1, iPagesNum);
+		default: iLen = formatex(szMenu, charsmax(szMenu), "\yВыбор ворот \w[\r%d\w|\r%d\w]^n^n", iPos + 1, iPagesNum);
 	}
 
 	new iKeys = (1<<8|1<<9), b;
@@ -260,9 +260,9 @@ Show_GoalUpdateMenu(id, iPos) {
 	new szMenu[512], iKeys = (1<<0|1<<1|1<<2|1<<3|1<<4|1<<5|1<<6|1<<7|1<<8|1<<9), 
 	iLen = formatex(szMenu, charsmax(szMenu), "\yУправление воротами \w[\r%s\w] [\r%d\w|\r2\w]^n^n", iPos ? "Вращение" : "Перемещение", iPos + 1);
 	
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wИзменить по \rX\y-^n\y2\wИзменить по \rX\y+^n");
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wИзменить по \rY\y-^n\y2\wИзменить по \rY\y+^n");
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wИзменить по \rZ\y-^n\y2\wИзменить по \rZ\y+^n");
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wИзменить по \rX\y-^n\y2 \wИзменить по \rX\y+^n");
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wИзменить по \rY\y-^n\y2 \wИзменить по \rY\y+^n");
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wИзменить по \rZ\y-^n\y2 \wИзменить по \rZ\y+^n");
 	
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y7 \wПереключить на \r%s^n", iPos ? "Перемещение" : "Вращение");
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y8 \wУдалить ворота^n");
@@ -362,8 +362,6 @@ RemoveBall() {
 }
 
 SetTargetGoal(id, iTargetGoal) {
-	client_print(id, print_chat, "SetTargetGoal %d : %d", iTargetGoal, g_iEditingGoal[id]);
-
 	if(iTargetGoal == -1) {
 		if(g_iEditingGoal[id] != -1) {
 			new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
