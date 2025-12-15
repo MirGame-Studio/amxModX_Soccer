@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.7.3"
+#define PLUGIN_VERSION "1.2.7.4"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -424,6 +424,7 @@ public SetGoalPosition(id) {
     entity_get_vector(id, EV_VEC_angles, vAngles);
     vOrigin[2] -= 35.0;
     vAngles[2] = 0.0;
+    vAngles[0] = 0.0;
     
     g_iEditingGoal[id] = CreateGoal(id, vOrigin, vAngles);
     g_iGoalSize = ArraySize(g_aGoals);
