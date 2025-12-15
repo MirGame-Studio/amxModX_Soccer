@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.3.7"
+#define PLUGIN_VERSION "1.3.8"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -321,7 +321,7 @@ public Handle_GoalUpdateMenu(id, iKey) {
 	return PLUGIN_HANDLED;
 }
 
-public SetGoalPosition(id) {
+SetGoalPosition(id) {
 	new Float:vOrigin[3], Float:vAngles[3];
 	entity_get_vector(id, EV_VEC_origin, vOrigin);
 	entity_get_vector(id, EV_VEC_angles, vAngles);
@@ -336,7 +336,7 @@ public SetGoalPosition(id) {
 	Show_GoalUpdateMenu(id, g_iMenuPosition[id] = 0);
 }
 
-public SetBallSpawn(id) {
+SetBallSpawn(id) {
 	new Float:vOrigin[3];
 	entity_get_vector(id, EV_VEC_origin, vOrigin);
 	vOrigin[2] -= 35;
@@ -408,11 +408,12 @@ RemoveGoal(id) {
 		remove_entity(iGoal);
 		
 		ArrayDeleteItem(g_aGoals, g_iEditingGoal[id]);
+		g_iGoalSize = ArraySize(g_aGoals)
 		SaveData();
 	}
 }
 
-public CreateBall(pPlayer) {
+CreateBall(pPlayer) {
 	g_iBall = create_entity("info_target");
 	
 	if(is_valid_ent(g_iBall)) {
@@ -434,7 +435,7 @@ public CreateBall(pPlayer) {
 	}
 }
 
-public ResetBall(pPlayer) {
+ResetBall(pPlayer) {
 	if(is_valid_ent(g_iBall)) {
 		entity_set_vector(g_iBall, EV_VEC_velocity, Float:{0.0, 0.0, 0.0});
 		if(pPlayer) {
