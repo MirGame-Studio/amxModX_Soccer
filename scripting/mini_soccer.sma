@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.7.2"
+#define PLUGIN_VERSION "1.2.7.3"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -202,7 +202,7 @@ Show_GoalsListMenu(id, iPos) {
 	new iEnd = iStart + PLAYERS_PER_PAGE;
 	if(iEnd > g_iGoalSize) iEnd = g_iGoalSize + (iPos ? 0 : 1);
 	new szMenu[512], iLen, iPagesNum = (g_iGoalSize / PLAYERS_PER_PAGE + ((g_iGoalSize % PLAYERS_PER_PAGE) ? 1 : 0));
-	iLen = formatex(szMenu, charsmax(szMenu), "\y%L Выбор ворот \w[\r%d\w|\r%d]^n^n", iPos + 1, iPagesNum);
+	iLen = formatex(szMenu, charsmax(szMenu), "\yВыбор ворот \w[\r%d\w|\r%d]^n^n", iPos + 1, iPagesNum);
 	new iKeys = (1<<8|1<<9), b;
 	for(new a = iStart; a < iEnd; a++)
 	{
