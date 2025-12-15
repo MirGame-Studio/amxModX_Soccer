@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.3.1"
+#define PLUGIN_VERSION "1.3.2"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -135,7 +135,6 @@ public Handle_MainMenu(id, iKey) {
 	switch(iKey) {
 		case 0: {
 			SetGoalPosition(id);
-			Show_MainMenu(id);
 		}
 		case 1: {
 			SetBallSpawn(id);
@@ -281,7 +280,7 @@ public Handle_GoalUpdateMenu(id, iKey) {
 			return Show_GoalUpdateMenu(id, ++g_iMenuPosition[id]);
 		}
 		case 8: {
-			return Show_GoalUpdateMenu(id, --g_iMenuPosition[id]);
+			return Show_GoalsListMenu(id, g_iMenuPosition[id] = 0);
 		}
 		case 9: {
 			SetTargetGoal(id, -1);
@@ -361,7 +360,8 @@ public RemoveBall() {
 }
 
 SetTargetGoal(id, iTargetGoal) {
-	if(iTargetGoal == -1) {
+	client_print(id, print_chat, "SetTargetGoal %d : %d", iTargetGoal, g_iEditingGoal[id]);
+	if(iTargetGoal == -1 && g_iEditingGoal[id] != -1) {
 		new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
 		set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
 		g_iEditingGoal[id] = iTargetGoal;
