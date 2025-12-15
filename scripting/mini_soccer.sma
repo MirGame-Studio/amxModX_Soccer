@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.3.8.1"
+#define PLUGIN_VERSION "1.3.8.2"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -261,8 +261,8 @@ Show_GoalUpdateMenu(id, iPos) {
 	iLen = formatex(szMenu, charsmax(szMenu), "\yУправление воротами \w[\r%s\w] [\r%d\w|\r2\w]^n^n", iPos ? "Вращение" : "Перемещение", iPos + 1);
 	
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wИзменить по \rX\y-^n\y2 \wИзменить по \rX\y+^n");
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wИзменить по \rY\y-^n\y2 \wИзменить по \rY\y+^n");
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wИзменить по \rZ\y-^n\y2 \wИзменить по \rZ\y+^n");
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y3 \wИзменить по \rY\y-^n\y4 \wИзменить по \rY\y+^n");
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y5 \wИзменить по \rZ\y-^n\y6 \wИзменить по \rZ\y+^n");
 	
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y7 \wПереключить на \r%s^n", iPos ? "Перемещение" : "Вращение");
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y8 \wУдалить ворота^n");
