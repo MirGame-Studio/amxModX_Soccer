@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.7.7"
+#define PLUGIN_VERSION "1.2.8"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -159,7 +159,7 @@ Show_MainMenu(id) {
 	}
 	else iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\d3 Управление воротами^n");
 
-	if(ArraySize(g_aGoals)) {
+	if(g_iBall) {
 		iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y4 \wУправление мячом^n");
 		iKeys |= (1<<3);
 	}
@@ -200,6 +200,7 @@ Show_GoalsListMenu(id, iPos) {
 	new iStart = iPos * PLAYERS_PER_PAGE;
 	client_print(id, print_chat, "Show_GoalsListMenu %d", iStart);
 	if(iStart > g_iGoalSize) iStart = g_iGoalSize;
+	client_print(id, print_chat, "Show_GoalsListMenu %d %d", iStart, g_iGoalSize);
 	iStart = iStart - (iStart % PLAYERS_PER_PAGE);
 	g_iMenuPosition[id] = iStart / PLAYERS_PER_PAGE;
 	new iEnd = iStart + PLAYERS_PER_PAGE;
@@ -219,9 +220,10 @@ Show_GoalsListMenu(id, iPos) {
 		formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y8 \rВперёд^n\y9 \rНазад^n\y0 \rВыход");
 	}
 	else formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y9 \rНазад^n\y0 \rВыход");
-	client_print(id, print_chat, "Show_GoalsListMenu end menu is %d", show_menu(id, iKeys, szMenu, -1, MENU_GOALS_LIST_ID));
+	
 	client_print(id, print_chat, szMenu);
-	return 1;
+	client_print(id, print_chat, MENU_GOALS_LIST_ID);
+	return show_menu(id, iKeys, szMenu, -1, MENU_GOALS_LIST_ID);
 }
 
 public Handle_GoalsListMenu(id, iKey)
@@ -252,10 +254,37 @@ public Handle_GoalsListMenu(id, iKey)
 }
 
 Show_BallMenu(id) {
-	return PLUGIN_HANDLED;
+	new szMenu[512], iKeys = (1<<0|1<<9), 
+	iLen = formatex(szMenu, charsmax(szMenu), "\yУправление мячом^n^n");
+
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wУстановить мяч^n");
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y2 \wУдалить мяч^n");
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\r3 \wВернуть мяч^n");
+
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\r9 \rНазад");
+	formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y0 \rВыход");
+
+	return show_menu(id, iKeys, szMenu, -1, MENU_BALL_ID);
 }
 
 public Handle_BallMenu(id, iKey) {
+	switch(iKey) {
+		case 0: {
+			SetBallSpawn(id);
+			Show_BallMenu(id);
+		}
+		case 1: {
+			RemoveBall();
+			Show_BallMenu(id)
+		}
+		case 2: {
+			ResetBall();
+			Show_BallMenu(id)
+		}
+		case 8: {
+			Show_MainMenu(id);
+		}
+	}
 	return PLUGIN_HANDLED;
 }
 
@@ -458,10 +487,11 @@ public SetBallSpawn(id) {
 	client_print(id, print_chat, "* Позиция мяча установлена!");
 }
 
-public RemoveBallFromMap() {
+public RemoveBall() {
 	if(is_valid_ent(g_iBall)) {
 		remove_entity(g_iBall);
 		g_iBall = 0;
+		SaveData();
 	}
 }
 
@@ -522,9 +552,7 @@ public RemoveGoal(id, iGoal) {
 					}
 				}
 			}
-			fn_TargetGoal(id, 1);
 		}
-		
 		SaveData();
 	}
 }
@@ -932,7 +960,7 @@ public SaveData() {
 		
 		if(equal(szData, szMap)) {
 			// Write ball data
-			if(g_vBallOrigin[0] != 0.0 || g_vBallOrigin[1] != 0.0 || g_vBallOrigin[2] != 0.0) {
+			if(g_iBall) {
 				fprintf(iFile, "ball: %f %f %f^n", 
 						g_vBallOrigin[0], g_vBallOrigin[1], g_vBallOrigin[2]);
 			}
@@ -960,7 +988,7 @@ public SaveData() {
 		fprintf(iFile, "^n%s^n", szMap);
 		
 		// Write ball data
-		if(g_vBallOrigin[0] != 0.0 || g_vBallOrigin[1] != 0.0 || g_vBallOrigin[2] != 0.0) {
+		if(g_iBall) {
 			fprintf(iFile, "ball: %f %f %f^n", 
 					g_vBallOrigin[0], g_vBallOrigin[1], g_vBallOrigin[2]);
 		}
@@ -984,10 +1012,6 @@ public SaveData() {
 	
 	fclose(iFile);
 	ArrayDestroy(aFileLines);
-}
-
-public fn_TargetGoal(id, give) {
-
 }
 
 stock fm_get_aiming_position(pPlayer, Float:vecReturn[3]) {
