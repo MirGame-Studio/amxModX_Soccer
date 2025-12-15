@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.8.2"
+#define PLUGIN_VERSION "1.2.8.3"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -183,11 +183,9 @@ public Handle_MainMenu(id, iKey) {
 }
 
 Show_GoalsListMenu(id, iPos) {
-	client_print(id, print_chat, "Show_GoalsListMenu = %d", iPos);
 	if(iPos < 0) {
 		return Show_MainMenu(id);
 	}
-	client_print(id, print_chat, "Show_GoalsListMenu 1");
 	new iStart = iPos * PLAYERS_PER_PAGE;
 	client_print(id, print_chat, "Show_GoalsListMenu %d", iStart);
 	if(iStart > g_iGoalSize) iStart = g_iGoalSize;
@@ -196,7 +194,7 @@ Show_GoalsListMenu(id, iPos) {
 	g_iMenuPosition[id] = iStart / PLAYERS_PER_PAGE;
 	new iEnd = iStart + PLAYERS_PER_PAGE;
 	client_print(id, print_chat, "Show_GoalsListMenu %d", iEnd);
-	if(iEnd > g_iGoalSize) iEnd = g_iGoalSize + (iPos ? 0 : 1);
+	if(iEnd > g_iGoalSize) iEnd = g_iGoalSize;
 	client_print(id, print_chat, "Show_GoalsListMenu %d", iEnd);
 	new szMenu[512], iLen, iPagesNum = (g_iGoalSize / PLAYERS_PER_PAGE + ((g_iGoalSize % PLAYERS_PER_PAGE) ? 1 : 0));
 	switch(iPagesNum)
@@ -253,12 +251,15 @@ public Handle_GoalsListMenu(id, iKey)
 }
 
 Show_BallMenu(id) {
-	new szMenu[512], iKeys = (1<<0|1<<1|1<<2|1<<8|1<<9), 
+	new szMenu[512], iKeys = (1<<0|1<<1|1<<8|1<<9), 
 	iLen = formatex(szMenu, charsmax(szMenu), "\yУправление мячом^n^n");
 
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wУстановить мяч^n");
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y2 \wУдалить мяч^n");
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\r3 \wВернуть мяч^n");
+	if(g_iBall) {
+		iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y3 \wВернуть мяч^n");
+		iKeys |= (1<<2);
+	} else iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\d3 Вернуть мяч^n");
 
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y9 \rНазад");
 	formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y0 \rВыход");
@@ -495,8 +496,13 @@ public RemoveBall() {
 }
 
 SetTargetGoal(id, iTargetGoal) {
-	set_render(g_iEditingGoal[id], kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
-	set_render(g_iEditingGoal[id] = iTargetGoal, kRenderFxGlowShell, 0, 0, 255, kRenderNormal, 0)
+	new iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
+	set_render(iGoal, kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
+
+	g_iEditingGoal[id] = iTargetGoal;
+	
+	iGoal = ArrayGetCell(g_aGoals, g_iEditingGoal[id]);
+	set_render(iGoal, kRenderFxGlowShell, 0, 0, 255, kRenderNormal, 0)
 }
 
 public CreateGoal(pPlayer, Float:vOrigin[3], Float:vAngles[3]) {
