@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.8"
+#define PLUGIN_VERSION "1.2.8.1"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -118,17 +118,6 @@ public CreateMenus() {
 	// menu_additem(g_iGoalMenu, "\wСохранить ворота", "7");
 	// menu_additem(g_iGoalMenu, "\wУдалить ворота", "8");
 	// menu_additem(g_iGoalMenu, "\wДалее", "9");
-	
-	// menu_setprop(g_iGoalMenu, MPROP_EXIT, MEXIT_ALL);
-	
-	// // Меню управления мячом
-	// g_iBallMenu = menu_create("\rУправление мячом", "HandleBallMenu");
-	
-	// menu_additem(g_iBallMenu, "\wСохранить мяч", "1");
-	// menu_additem(g_iBallMenu, "\wУдалить мяч", "2");
-	// menu_additem(g_iBallMenu, "\wВернуть мяч", "3");
-	
-	// menu_setprop(g_iBallMenu, MPROP_EXIT, MEXIT_ALL);
 }
 
 public CmdMainMenu(id) {
@@ -174,9 +163,11 @@ public Handle_MainMenu(id, iKey) {
 	switch(iKey) {
 		case 0: {
 			SetGoalPosition(id);
+			Show_MainMenu(id);
 		}
 		case 1: {
 			SetBallSpawn(id);
+			Show_MainMenu(id);
 		}
 		case 2: {
 			Show_GoalsListMenu(id, g_iMenuPosition[id] = 0);
@@ -188,7 +179,7 @@ public Handle_MainMenu(id, iKey) {
 			return PLUGIN_HANDLED;
 		}
 	}
-	return Show_MainMenu(id);
+	return PLUGIN_HANDLED;
 }
 
 Show_GoalsListMenu(id, iPos) {
