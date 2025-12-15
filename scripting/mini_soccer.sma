@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.8.1"
+#define PLUGIN_VERSION "1.2.8.2"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -195,14 +195,24 @@ Show_GoalsListMenu(id, iPos) {
 	iStart = iStart - (iStart % PLAYERS_PER_PAGE);
 	g_iMenuPosition[id] = iStart / PLAYERS_PER_PAGE;
 	new iEnd = iStart + PLAYERS_PER_PAGE;
+	client_print(id, print_chat, "Show_GoalsListMenu %d", iEnd);
 	if(iEnd > g_iGoalSize) iEnd = g_iGoalSize + (iPos ? 0 : 1);
+	client_print(id, print_chat, "Show_GoalsListMenu %d", iEnd);
 	new szMenu[512], iLen, iPagesNum = (g_iGoalSize / PLAYERS_PER_PAGE + ((g_iGoalSize % PLAYERS_PER_PAGE) ? 1 : 0));
-	iLen = formatex(szMenu, charsmax(szMenu), "\yВыбор ворот \w[\r%d\w|\r%d]^n^n", iPos + 1, iPagesNum);
+	switch(iPagesNum)
+	{
+		case 0:
+		{
+			client_print(id, print_chat, "* Ворот не найдено");
+			return Show_MainMenu(id);
+		}
+		default: iLen = formatex(szMenu, charsmax(szMenu), "\yВыбор ворот \w[\r%d\w|\r%d]^n^n", iPos + 1, iPagesNum);
+	}
 	new iKeys = (1<<8|1<<9), b;
 	for(new a = iStart; a < iEnd; a++)
 	{
 		iKeys |= (1<<b);
-		iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y%d \wВорота №%d^n", ++b, iPos * PLAYERS_PER_PAGE + b);
+		iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y%d \wВорота №%d^n", ++b, iPos * PLAYERS_PER_PAGE + b + 1);
 	}
 	for(new i = b; i < PLAYERS_PER_PAGE; i++) iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n");
 	if(iEnd < g_iGoalSize)
@@ -212,8 +222,6 @@ Show_GoalsListMenu(id, iPos) {
 	}
 	else formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y9 \rНазад^n\y0 \rВыход");
 	
-	client_print(id, print_chat, szMenu);
-	client_print(id, print_chat, MENU_GOALS_LIST_ID);
 	return show_menu(id, iKeys, szMenu, -1, MENU_GOALS_LIST_ID);
 }
 
@@ -245,14 +253,14 @@ public Handle_GoalsListMenu(id, iKey)
 }
 
 Show_BallMenu(id) {
-	new szMenu[512], iKeys = (1<<0|1<<9), 
+	new szMenu[512], iKeys = (1<<0|1<<1|1<<2|1<<8|1<<9), 
 	iLen = formatex(szMenu, charsmax(szMenu), "\yУправление мячом^n^n");
 
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y1 \wУстановить мяч^n");
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\y2 \wУдалить мяч^n");
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "\r3 \wВернуть мяч^n");
 
-	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\r9 \rНазад");
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y9 \rНазад");
 	formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y0 \rВыход");
 
 	return show_menu(id, iKeys, szMenu, -1, MENU_BALL_ID);
@@ -269,7 +277,7 @@ public Handle_BallMenu(id, iKey) {
 			Show_BallMenu(id)
 		}
 		case 2: {
-			ResetBall();
+			ResetBall(0);
 			Show_BallMenu(id)
 		}
 		case 8: {
@@ -471,7 +479,7 @@ public SetBallSpawn(id) {
 	if(!is_valid_ent(g_iBall)) {
 		CreateBall(id);
 	} else {
-		ResetBall();
+		ResetBall(id);
 	}
 	
 	SaveData();
@@ -488,10 +496,7 @@ public RemoveBall() {
 
 SetTargetGoal(id, iTargetGoal) {
 	set_render(g_iEditingGoal[id], kRenderFxNone, 0, 0, 0, kRenderNormal, 0);
-	if(iTargetGoal) {
-		set_render(g_iEditingGoal[id] = iTargetGoal, kRenderFxGlowShell, 0, 0, 255, kRenderNormal, 0)
-	} 
-	else g_iEditingGoal[id] = iTargetGoal;
+	set_render(g_iEditingGoal[id] = iTargetGoal, kRenderFxGlowShell, 0, 0, 255, kRenderNormal, 0)
 }
 
 public CreateGoal(pPlayer, Float:vOrigin[3], Float:vAngles[3]) {
@@ -570,10 +575,15 @@ public CreateBall(pPlayer) {
 	}
 }
 
-public ResetBall() {
+public ResetBall(pPlayer) {
 	if(is_valid_ent(g_iBall)) {
 		entity_set_vector(g_iBall, EV_VEC_velocity, Float:{0.0, 0.0, 0.0});
-		entity_set_origin(g_iBall, g_vBallOrigin);
+		if(pPlayer) {
+			fm_get_aiming_position(pPlayer, g_vBallOrigin)
+			entity_set_origin(g_iBall, g_vBallOrigin);
+		} else {
+			entity_set_origin(g_iBall, g_vBallOrigin);
+		}
 		entity_set_int(g_iBall, EV_INT_movetype, MOVETYPE_BOUNCE);
 		entity_set_size(g_iBall, Float:{-15.0, -15.0, 0.0}, Float:{15.0, 15.0, 12.0});
 		entity_set_int(g_iBall, EV_INT_iuser1, 0);
@@ -584,7 +594,7 @@ public ResetBall() {
 public EventRoundStart() {
 	if(g_vBallOrigin[0] != 0.0 || g_vBallOrigin[1] != 0.0 || g_vBallOrigin[2] != 0.0) {
 		if(is_valid_ent(g_iBall)) {
-			ResetBall();
+			ResetBall(0);
 		} else {
 			return;
 		}
@@ -704,12 +714,12 @@ public FwdThinkBall(iBall) {
 				iStuckCount++;
 				if(iStuckCount > 10) {
 					iStuckCount = 0;
-					ResetBall();
+					ResetBall(0);
 				}
 			} else {
 				iStuckCount = 0;
 				if(PointContents(vOrigin) != CONTENTS_EMPTY) {
-					ResetBall();
+					ResetBall(0);
 				}
 			}
 			flLastZ = vOrigin[2];
@@ -773,7 +783,7 @@ public FwdTouchWorld(iBall, iWorld) {
 
 public FwdTouchGoal(iBall, iGoal) {
 	GoalEffect(iGoal);
-	ResetBall();
+	ResetBall(0);
 }
 
 public GoalEffect(iGoal) {
@@ -825,7 +835,7 @@ public TaskCheckBallReturn() {
 		if(get_gametime() - g_flLastBallTouch >= get_pcvar_float(cvar_ball_return_time)) {
 			if(vOrigin[0] != g_vBallOrigin[0] && vOrigin[1] != g_vBallOrigin[1] && vOrigin[2] != g_vBallOrigin[2])
 			{
-				ResetBall();
+				ResetBall(0);
 				client_print(0, print_chat, "* Мяч возвращен на позицию из-за бездействия!");
 			}
 		}
