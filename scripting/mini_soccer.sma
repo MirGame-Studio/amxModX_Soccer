@@ -6,7 +6,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME "Mini Soccer"
-#define PLUGIN_VERSION "1.2.7.6"
+#define PLUGIN_VERSION "1.2.7.7"
 #define PLUGIN_AUTHOR "MirGame"
 
 new const BALL_MODEL[] = "models/ball.mdl";
@@ -220,6 +220,7 @@ Show_GoalsListMenu(id, iPos) {
 	}
 	else formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\y9 \rНазад^n\y0 \rВыход");
 	client_print(id, print_chat, "Show_GoalsListMenu end menu is %d", show_menu(id, iKeys, szMenu, -1, MENU_GOALS_LIST_ID));
+	client_print(id, print_chat, szMenu);
 	return 1;
 }
 
